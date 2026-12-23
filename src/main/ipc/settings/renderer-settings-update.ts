@@ -3,6 +3,7 @@ import {
   NEW_TAB_MENU_LAYOUT_SETTING,
   normalizeNewTabMenuLayout
 } from '../../../shared/new-tab-menu/new-tab-menu-layout'
+import { normalizeRealtimeVoiceSettings } from '../../../shared/realtime-voice/voice-settings'
 
 type LegacyTerminalScrollbackSettingsUpdate = Partial<GlobalSettings> & {
   terminalScrollbackBytes?: unknown
@@ -34,6 +35,9 @@ export function sanitizeRendererSettingsUpdate(
   delete sanitizedArgs.agentCliAutoUpdateDefault
   // Telemetry identity, consent, and cohorts are main-owned.
   delete sanitizedArgs.telemetry
+  if ('realtimeVoice' in sanitizedArgs) {
+    sanitizedArgs.realtimeVoice = normalizeRealtimeVoiceSettings(sanitizedArgs.realtimeVoice)
+  }
   if (
     'browserPasswordsFillRequiresReauth' in sanitizedArgs &&
     typeof sanitizedArgs.browserPasswordsFillRequiresReauth !== 'boolean'

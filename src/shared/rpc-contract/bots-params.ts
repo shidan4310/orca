@@ -230,6 +230,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     permissionMode,
     launch,
     projectId,
+    realtimeVoice,
     removeMember,
     removeMembers,
     addMembers,
@@ -246,6 +247,11 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     delete next.projectId
   } else if (projectId !== undefined) {
     next.projectId = projectId
+  }
+  if (realtimeVoice === null) {
+    delete next.realtimeVoice
+  } else if (realtimeVoice !== undefined) {
+    next.realtimeVoice = realtimeVoice
   }
   if (
     bot.generatedOverMascot &&

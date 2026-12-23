@@ -45,7 +45,8 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
     u.removeMembers !== undefined ||
     u.permissionMode !== undefined ||
     u.projectId !== undefined ||
-    u.projectSecretGrants !== undefined
+    u.projectSecretGrants !== undefined ||
+    u.realtimeVoice !== undefined
   ) {
     const refusal = 'Only your owner changes your Who can ask or permissions, in Orca.'
     ownerOnly(context, refusal)

@@ -1,4 +1,5 @@
 import type { SettingsFileState } from './settings-file/settings-file-types'
+import type { RealtimeVoiceSettings } from '../realtime-voice/voice-settings'
 import type { SidebarSectionsIntro } from './sidebar-sections-intro'
 import type { ComputerAwakeMode } from '../app-lifecycle/computer-awake-mode'
 import type { ProviderAccountOrder } from '../agent-accounts/provider-account-order'
@@ -171,4 +172,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     computerAwakeMode?: ComputerAwakeMode
     /** While Keep computer awake holds, hold the display too. Off by default; Modern Standby PCs hold it regardless. */
     keepScreenOn?: boolean
+    /** Native realtime voice defaults and caps; older profiles hydrate from defaults. */
+    realtimeVoice?: RealtimeVoiceSettings
   }

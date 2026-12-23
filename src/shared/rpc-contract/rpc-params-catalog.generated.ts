@@ -1198,6 +1198,7 @@ import {
   TerminalUpdateViewport
 } from './terminal/terminal-viewport-schemas-params'
 import { UpdaterCheckParams, UpdaterInstallParams } from './updater/updater-params'
+import { VoiceMossKeySet } from './voice/voice-params'
 import {
   WebhookCallShow,
   WebhookCalls,
@@ -2608,6 +2609,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'updater.install': UpdaterInstallParams,
   'updater.restartImpact': null,
   'usage.call': UsageCallParams,
+  'voice.mossKey.clear': null,
+  'voice.mossKey.set': VoiceMossKeySet,
+  'voice.mossKey.status': null,
   'webhooks.call': WebhookCallShow,
   'webhooks.calls': WebhookCalls,
   'webhooks.card': WebhookCard,

@@ -27,6 +27,7 @@ import { BotStoredOutfitSchema } from '../bots/bot-avatar-outfit'
 import { HANDED_WORKSPACES_MAX, HandedWorkspaceSchema } from '../bots/bot-made-for-workspaces'
 import { BotProposalSchema, BotProposalSeedSchema } from '../bots/bot-proposal'
 import { BotLookAroundSchema } from '../bots/bot-look-around'
+import { BotRealtimeVoiceSchema } from '../realtime-voice/voice-settings'
 import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
@@ -215,6 +216,8 @@ export const BotUpdate = lazyZodSchema(() =>
         projectSecretGrants: z.array(z.string().min(1).max(128)).max(100).optional(),
         // Only the changed fields; the host merges them into the saved setting.
         lookAround: BotLookAroundSchema.omit({ since: true }).partial().optional(),
+        /** Native realtime voice overrides; null clears them back to the global defaults. */
+        realtimeVoice: BotRealtimeVoiceSchema.nullable().optional(),
         // Only the changed fields, like Look around.
         tidyUp: z
           .object({
