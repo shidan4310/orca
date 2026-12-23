@@ -60,6 +60,7 @@ import { useBotComputerName } from './BotComputerPage'
 import type { BotSettingsPage } from './bot-settings-place'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
+import { BotVoiceSettingsGroup } from '../../settings/bots/BotVoiceSettingsSection'
 import { BotProjectBindingGroup } from './BotProjectBindingGroup'
 import { appStoreActions } from '@/store/actions'
 
@@ -381,6 +382,7 @@ export function BotSettingsRoot({
       <SettingsInsetGroup>
         <BotItemsSettingsGroup bot={bot} update={update} />
       </SettingsInsetGroup>
+      <BotVoiceSettingsGroup bot={bot} update={update} open={open} />
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
       <AccessGroup bot={bot} open={open} />
       <BotSharingGroup bot={bot} open={open} />

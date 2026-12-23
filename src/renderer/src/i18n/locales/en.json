@@ -2492,7 +2492,20 @@
       "askAgentSwitchDescription": "Switching agents in Home Chat also changes the bot’s default agent.",
       "queueFollowUps": "Queue follow-ups while a bot works",
       "queueFollowUpsDescription": "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.",
-      "permissionDefaultTooltipTeamDisabled": "{{configured}} is turned off by your team, so it starts in {{mode}}."
+      "permissionDefaultTooltipTeamDisabled": "{{configured}} is turned off by your team, so it starts in {{mode}}.",
+      "voice": {
+        "title": "Voice",
+        "enabled": "Voice calls",
+        "duration": "Call length limit",
+        "cost": "Cost limit",
+        "enabledDetail": "Allow realtime voice calls with this bot. Follows Settings → Voice when no override is set.",
+        "useDefault": "Use the global default or cap this bot.",
+        "default": "Global default",
+        "minutes": "{{minutes}} min",
+        "cny": "CNY {{amount}}",
+        "on": "On",
+        "off": "Off"
+      }
     },
     "windowMaterial": {
       "description": "What shows behind translucent terminals. Requires restart.",
@@ -26289,7 +26302,45 @@
           "correctionWordDescription": "Say it to take back what you just said: “at four, {{word}}, at five”.",
           "correctionWordOff": "None"
         },
-        "localOnlyNotice": "Dictate in any pane on this computer. {{host}} keeps its own settings."
+        "localOnlyNotice": "Dictate in any pane on this computer. {{host}} keeps its own settings.",
+        "mossKey": {
+          "dialogTitle": "MOSS voice calls API key",
+          "dialogDescription": "Orca keeps this key in the backend to mint short-lived grants for realtime voice calls. It is never shown again or sent to bot chats.",
+          "fieldLabel": "API key",
+          "configuredPlaceholder": "API key configured",
+          "placeholder": "MOSS API key",
+          "storageNote": "Saved in ~/.orca with Electron encrypted storage when available. The MOSS_API_KEY environment variable still works as a fallback.",
+          "clear": "Clear key",
+          "save": "Save key",
+          "saved": "MOSS API key saved",
+          "saveFailed": "Could not save the MOSS API key",
+          "cleared": "MOSS API key cleared",
+          "clearFailed": "Could not clear the MOSS API key",
+          "statusError": "Could not read the MOSS API key status. Try saving or clearing the key again.",
+          "checking": "Checking MOSS API key status…",
+          "savedDescription": "Saved in Orca. The backend uses it to mint short-lived realtime voice grants.",
+          "envDescription": "Using MOSS_API_KEY from the environment. Save a key here to override it.",
+          "missingDescription": "Add a MOSS API key before starting a voice call.",
+          "label": "MOSS API key",
+          "configured": "Configured",
+          "sealedElsewhere": "The saved key was sealed by another Orca app here and cannot be read by this one.",
+          "replace": "Replace key",
+          "add": "Add API key",
+          "clearLabel": "Disconnect MOSS API key",
+          "credentialName": "Your MOSS API key"
+        },
+        "realtimeVoice": {
+          "title": "Realtime voice calls",
+          "description": "Full-duplex voice chat in bot chats on this Mac, powered by MOSS-Live.",
+          "enabled": "Allow voice calls",
+          "enabledDescription": "Show the voice call entry on local bot chats.",
+          "duration": "Call length limit",
+          "durationDescription": "Default per-call cap. Bots can override it in their settings.",
+          "minutes": "{{minutes}} min",
+          "cost": "Cost limit",
+          "costDescription": "Estimated per-call cap in CNY, using a conservative per-minute rate until MOSS usage pricing is verified.",
+          "cny": "CNY {{amount}}"
+        }
       },
       "advanced": {
         "localOnlyNotice": "Compatibility settings apply to this computer only. {{host}} keeps its own settings."
@@ -27155,6 +27206,57 @@
     "mobile": {
       "web": {
         "pairFromTerminal": "To pair a phone with this server, open a terminal and run `orca pair --mobile`."
+      }
+    },
+    "voice": {
+      "startButton": "Voice call",
+      "status": {
+        "starting": "Starting…",
+        "connecting": "Connecting…",
+        "active": "Listening",
+        "reconnecting": "Reconnecting…",
+        "ending": "Ending…",
+        "ended": "Call ended",
+        "error": "Call unavailable"
+      },
+      "panelLabel": "Voice call",
+      "panelTitle": "Voice call",
+      "costMeter": "{{cost}} / CNY {{max}}",
+      "openSettings": "Open Voice settings",
+      "warnings": {
+        "duration": "80% of the call length limit reached. The call ends automatically at the limit.",
+        "cost": "80% of the cost limit reached. The call ends automatically at the limit."
+      },
+      "you": "You",
+      "listening": "Listening…",
+      "waiting": "Waiting for microphone…",
+      "assistant": "Assistant",
+      "replyHint": "Reply appears here",
+      "unmuteMic": "Unmute microphone",
+      "muteMic": "Mute microphone",
+      "muted": "Muted",
+      "mic": "Mic",
+      "unmuteOutput": "Unmute audio",
+      "muteOutput": "Mute audio",
+      "outputMuted": "Audio off",
+      "audio": "Audio",
+      "hangup": "End",
+      "close": "Close",
+      "cancel": "Cancel",
+      "errors": {
+        "generic": "Voice call failed. Check Settings → Voice and try again."
+      },
+      "endReasons": {
+        "durationCap": "Call ended at the length limit",
+        "costCap": "Call ended at the cost limit",
+        "rendererLost": "Call ended because Orca closed",
+        "providerError": "Call ended after a provider error",
+        "reconnectExpired": "Call ended because reconnecting timed out",
+        "appQuit": "Call ended because Orca quit",
+        "botPaused": "Call ended because the bot was paused",
+        "botDeleted": "Call ended because the bot was deleted",
+        "orphanRecovered": "Call ended by recovery",
+        "userHangup": "Call ended"
       }
     }
   },

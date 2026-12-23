@@ -119,6 +119,9 @@ export function createSharedOrcaRuntime(
 ): SharedRuntimeConstructionResult {
   const { deps, observedPaneIdentities } = buildSharedRuntimeConstructionDeps(options)
   const runtime = new OrcaRuntimeService(options.store, options.stats, deps)
+  void import('../voice/voice-call-service-slot')
+    .then(({ warmVoiceCallServiceStartup }) => warmVoiceCallServiceStartup())
+    .catch(() => undefined)
   // Fixed at startup: orcad has no desktop host, and Electron serve says so.
   if (!options.desktopHost || options.desktopHost.headlessServer) {
     runtime.markHeadlessServer()

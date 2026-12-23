@@ -3,6 +3,10 @@ import { FakeMossRealtimeAdapter } from './fake-moss-realtime-adapter'
 import { MossGrantBroker } from './moss-grant-broker'
 import { MossRealtimeError } from './moss-realtime-port'
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : ''
+}
+
 describe('MossGrantBroker', () => {
   it('requires a backend key before asking the port for a grant', async () => {
     const port = new FakeMossRealtimeAdapter()
@@ -57,7 +61,7 @@ describe('MossGrantBroker', () => {
       .createSessionGrant({ botId: 'bot-1', voiceSessionId: 'voice-session-1' })
       .catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(MossRealtimeError)
-    expect((error as Error).message).not.toContain(apiKey)
+    expect(errorMessage(error)).not.toContain(apiKey)
     expect(error).toMatchObject({ code: 'upstream_failed', status: 502 })
 
     const controlCredential = 'rtc_control_secret'
@@ -70,7 +74,7 @@ describe('MossGrantBroker', () => {
     const closeError = await broker
       .endSession({ mossSessionId: 'moss-1', controlCredential })
       .catch((caught: unknown) => caught)
-    expect((closeError as Error).message).not.toContain(controlCredential)
+    expect(errorMessage(closeError)).not.toContain(controlCredential)
     expect(closeError).toMatchObject({ code: 'close_failed' })
   })
 
@@ -89,6 +93,6 @@ describe('MossGrantBroker', () => {
       })
       .catch((caught: unknown) => caught)
     expect(error).toMatchObject({ code: 'moss_api_key_unreadable' })
-    expect((error as Error).message).not.toContain('moss-secret-key')
+    expect(errorMessage(error)).not.toContain('moss-secret-key')
   })
 })

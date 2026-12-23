@@ -1,26 +1,13 @@
 import {
   MOSS_REALTIME_MODEL,
-  type VoiceCallState
+  type VoiceCallState,
+  type VoiceMossGrant
 } from '../../shared/realtime-voice/voice-call-types'
 
 export const MOSS_RTC_PROTOCOL_VERSION = 'moss-live-rtc-v1'
 export const MOSS_RTC_AUDIO_PROTOCOL = 'rtp-opus'
 
-export type MossRealtimeProtocol = {
-  version: string
-  audio: string
-  data_channel_profile?: string
-  trickle_ice?: boolean
-  max_connection_seconds?: number
-}
-
-export type MossRealtimeGrant = {
-  protocol: MossRealtimeProtocol
-  connect_credential: string
-  rtc_configuration: Record<string, unknown>
-  expires_in?: number
-  pending_control_credential?: string
-}
+export type MossRealtimeGrant = VoiceMossGrant
 
 export type MossGrantRequest = {
   botId: string

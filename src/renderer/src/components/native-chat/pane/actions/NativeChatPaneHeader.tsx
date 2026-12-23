@@ -19,6 +19,7 @@ import { isHostedBotChatTab } from '../../../../../../shared/bots/bot-home-tab'
 import { hostlessChatsAreLocal } from '@/lib/workspace/ownership/recorded-workspace-owner'
 import { useBotHomeRuleApplies } from '@/lib/bot-host-status'
 import { NativeChatSettingsButton } from '../../appearance/NativeChatSettingsButton'
+import { VoiceCallButton } from '@/components/voice/VoiceCallButton'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatHandOff } from './use-native-chat-hand-off'
 
@@ -100,6 +101,7 @@ export function NativeChatPaneHeader({
         <BotHomeBanner bot={bot} note={homeNote} opensPage={sharedHost === null} />
       ) : null}
       <div className="pane-title-actions ml-auto flex shrink-0 items-center gap-0">
+        {bot ? <VoiceCallButton bot={bot} /> : null}
         {handOff && focused ? (
           <Tooltip>
             <TooltipTrigger asChild>

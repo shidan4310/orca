@@ -41,6 +41,10 @@ function captureTransport(response: Response | (() => Response)) {
   return { calls, fetchMock }
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : ''
+}
+
 describe('MossLiveAdapter', () => {
   it('requests a short-lived grant with the backend key and parses expiry fields', async () => {
     const { calls, fetchMock } = captureTransport(jsonResponse(grantPayload()))
@@ -155,8 +159,8 @@ describe('MossLiveAdapter', () => {
       retryable: true,
       retryAfterMs: 5_000
     })
-    expect((error as Error).message).not.toContain(API_KEY)
-    expect((error as Error).message).not.toContain('rtc_connect_grant_secret')
+    expect(errorMessage(error)).not.toContain(API_KEY)
+    expect(errorMessage(error)).not.toContain('rtc_connect_grant_secret')
 
     const forbidden = captureTransport(
       jsonResponse(
@@ -209,8 +213,8 @@ describe('MossLiveAdapter', () => {
       })
       .catch((caught: unknown) => caught)
     expect(invalidError).toMatchObject({ code: 'invalid_moss_grant', status: 502 })
-    expect((invalidError as Error).message).not.toContain(API_KEY)
-    expect((invalidError as Error).message).not.toContain('rtc_connect_leaky_secret')
+    expect(errorMessage(invalidError)).not.toContain(API_KEY)
+    expect(errorMessage(invalidError)).not.toContain('rtc_connect_leaky_secret')
 
     const networkError = await new MossLiveAdapter({
       fetch: async () => {
@@ -225,7 +229,7 @@ describe('MossLiveAdapter', () => {
       })
       .catch((caught: unknown) => caught)
     expect(networkError).toMatchObject({ code: 'moss_network_error', retryable: true })
-    expect((networkError as Error).message).not.toContain(API_KEY)
+    expect(errorMessage(networkError)).not.toContain(API_KEY)
   })
 
   it('validates the configured API base URL and retry-after formats', () => {

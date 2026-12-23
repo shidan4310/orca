@@ -9,14 +9,9 @@ import {
   VOICE_PENDING_ACTION_STATUSES,
   VOICE_TRANSCRIPT_SPEAKERS,
   type VoiceActionAuditEntry,
-  type VoiceCallEndReason,
   type VoiceCallRecord,
   type VoicePendingAction,
-  type VoicePendingActionDecisionSource,
-  type VoicePendingActionRisk,
-  type VoicePendingActionStatus,
-  type VoiceTranscriptEvent,
-  type VoiceTranscriptSpeaker
+  type VoiceTranscriptEvent
 } from '../../shared/realtime-voice/voice-call-types'
 
 export const VOICE_CALLS_SCHEMA = `
@@ -154,7 +149,7 @@ export function callOfRow(row: SqliteRow): VoiceCallRecord | null {
     endedAt: nullableInteger(row, 'ended_at'),
     durationMs: integer(row, 'duration_ms'),
     estimatedCostCny: real(row, 'estimated_cost_cny'),
-    endReason: endReason as VoiceCallEndReason | null,
+    endReason,
     lastErrorCode: nullableText(row, 'last_error_code')
   }
 }
@@ -170,7 +165,7 @@ export function transcriptOfRow(row: SqliteRow): VoiceTranscriptEvent | null {
     callId: text(row, 'call_id'),
     seq: integer(row, 'seq'),
     at: integer(row, 'at'),
-    speaker: speaker as VoiceTranscriptSpeaker,
+    speaker,
     text: text(row, 'text'),
     final: integer(row, 'final') !== 0,
     ...(delegationId ? { delegationId } : {}),
@@ -195,12 +190,12 @@ export function pendingActionOfRow(row: SqliteRow): VoicePendingAction | null {
     voiceSessionId: text(row, 'voice_session_id'),
     turnId: nullableText(row, 'turn_id'),
     kind: text(row, 'kind'),
-    risk: risk as VoicePendingActionRisk,
+    risk,
     summary: text(row, 'summary'),
     argsDigest: text(row, 'args_digest'),
     expiresAt: integer(row, 'expires_at'),
-    status: status as VoicePendingActionStatus,
-    decisionSource: decisionSource as VoicePendingActionDecisionSource | null,
+    status,
+    decisionSource,
     decidedAt: nullableInteger(row, 'decided_at'),
     executedAt: nullableInteger(row, 'executed_at'),
     error: nullableText(row, 'error'),
@@ -225,11 +220,11 @@ export function auditOfRow(row: SqliteRow): VoiceActionAuditEntry | null {
     turnId: nullableText(row, 'turn_id'),
     pendingActionId: nullableText(row, 'pending_action_id'),
     kind: text(row, 'kind'),
-    risk: risk as VoicePendingActionRisk,
+    risk,
     argsDigest: nullableText(row, 'args_digest'),
     summary: nullableText(row, 'summary'),
     outcome,
-    source: source as VoicePendingActionDecisionSource | null,
+    source,
     error: nullableText(row, 'error'),
     at: integer(row, 'at')
   }

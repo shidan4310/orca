@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { OpenAiTranscriptionKeyDialog } from './OpenAiTranscriptionKeyDialog'
 import { OpenAiCompatibleProviderDialog } from './OpenAiCompatibleProviderDialog'
+import { MossVoiceSettings } from './MossVoiceSettings'
 import { OpenAiTranscriptionSettingsRow } from './OpenAiTranscriptionSettingsRow'
 import {
   handleVoiceDictationToggle,
@@ -346,6 +347,8 @@ export function VoicePane({
           }
         />
       ) : null}
+
+      <MossVoiceSettings settings={settings} updateSettings={updateSettings} />
 
       <VoiceInputSettings
         voiceSettings={voiceSettings}

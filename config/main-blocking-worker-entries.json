@@ -46,5 +46,8 @@
   "src/main/native-chat/agent-session-journal/journal-sql-reader-entry.ts": "Dedicated worker-thread entry; blocking work stays off Electron main.",
   "src/main/native-chat/agent-session-journal/journal-sql-worker-entry.ts": "Dedicated worker-thread entry; blocking work stays off Electron main.",
   "src/main/browser/cdp/commands/cdp-screenshot-stitch-worker-entry.ts": "Dedicated worker-thread entry; tiled screenshot PNG decoding, stitching, and encoding stay off Electron main.",
-  "src/main/ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-sqlite-process-entry.ts": "WSL guest program (build-wsl-guest.mjs) run on Orca's pinned Node inside the distro; its SQLite reads run in a worker thread it spawns, never in Electron main."
+  "src/main/ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-sqlite-process-entry.ts": "WSL guest program (build-wsl-guest.mjs) run on Orca's pinned Node inside the distro; its SQLite reads run in a worker thread it spawns, never in Electron main.",
+  "src/main/voice/voice-call-store.ts": "Voice call SQLite store; runs in the backend runtime utility process, never on Electron main.",
+  "src/main/voice/voice-call-store-rows.ts": "Voice call SQLite schema and row mapping used only by the backend voice store.",
+  "src/main/voice/voice-call-store-records.ts": "Voice call SQLite record queries used only by the backend voice store."
 }

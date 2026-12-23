@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   VOICE_ACTION_AUDIT_OUTCOMES,
+  VOICE_CLIENT_CALL_STATES,
   VOICE_CALL_END_REASONS,
   VOICE_CALL_ORIGINS,
   VOICE_CALL_STATES,
@@ -54,6 +55,73 @@ export const VoiceTranscriptEventSchema = lazyZodSchema(() =>
     delegationId: NonEmptyText.optional(),
     itemId: NonEmptyText.optional()
   })
+)
+
+export const VoiceMossGrantSchema = lazyZodSchema(() =>
+  z.object({
+    protocol: z.object({
+      version: z.string().min(1).max(64),
+      audio: z.string().min(1).max(64),
+      data_channel_profile: z.string().min(1).max(64).optional(),
+      trickle_ice: z.boolean().optional(),
+      max_connection_seconds: z.number().finite().positive().optional()
+    }),
+    connect_credential: z.string().min(1).max(4096),
+    rtc_configuration: z.record(z.string(), z.unknown()),
+    expires_in: z.number().finite().positive().optional(),
+    pending_control_credential: z.string().min(1).max(4096).optional()
+  })
+)
+
+const VoiceCallReceiptSchema = lazyZodSchema(() =>
+  z.object({
+    sessionId: z.string().min(1).max(256),
+    audioDurationMs: z.number().finite().nonnegative().optional(),
+    videoDurationMs: z.number().finite().nonnegative().optional(),
+    webSearchCount: z.number().finite().nonnegative().optional()
+  })
+)
+
+export const VoiceCallClientEventSchema = lazyZodSchema(() =>
+  z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('state'),
+      state: z.enum(VOICE_CLIENT_CALL_STATES),
+      reason: z.string().max(256).optional(),
+      mossSessionId: z.string().min(1).max(256).optional()
+    }),
+    z.object({
+      kind: z.literal('transcript'),
+      speaker: z.enum(['user', 'assistant']),
+      text: z.string().max(100_000),
+      final: z.boolean(),
+      delegationId: NonEmptyText.optional(),
+      itemId: NonEmptyText.optional()
+    }),
+    z.object({
+      kind: z.literal('interruption'),
+      runId: NonEmptyText.optional(),
+      turnId: NonEmptyText.optional()
+    }),
+    z.object({
+      kind: z.literal('usage'),
+      audioDurationMs: z.number().finite().nonnegative(),
+      videoDurationMs: z.number().finite().nonnegative().optional(),
+      webSearchCount: z.number().finite().nonnegative().optional(),
+      mossSessionId: NonEmptyText.optional()
+    }),
+    z.object({
+      kind: z.literal('error'),
+      code: z.string().min(1).max(128),
+      message: z.string().max(500).optional(),
+      retryable: z.boolean().optional()
+    }),
+    z.object({
+      kind: z.literal('closed'),
+      reason: z.enum(VOICE_CALL_END_REASONS).optional(),
+      receipt: VoiceCallReceiptSchema.optional()
+    })
+  ])
 )
 
 export const VoicePendingActionSchema = lazyZodSchema(() =>

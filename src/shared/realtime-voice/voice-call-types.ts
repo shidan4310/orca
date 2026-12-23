@@ -141,6 +141,110 @@ export type VoiceCallCapEvaluation = {
   estimatedCostCny: number
 }
 
+export type VoiceMossGrantProtocol = {
+  version: string
+  audio: string
+  data_channel_profile?: string
+  trickle_ice?: boolean
+  max_connection_seconds?: number
+}
+
+export type VoiceMossGrant = {
+  protocol: VoiceMossGrantProtocol
+  connect_credential: string
+  rtc_configuration: Record<string, unknown>
+  expires_in?: number
+  pending_control_credential?: string
+}
+
+export const VOICE_CLIENT_CALL_STATES = ['active', 'recovering', 'disconnected', 'ended'] as const
+export type VoiceClientCallState = (typeof VOICE_CLIENT_CALL_STATES)[number]
+
+export type VoiceCallReceipt = {
+  sessionId: string
+  audioDurationMs?: number
+  videoDurationMs?: number
+  webSearchCount?: number
+}
+
+export type VoiceCallClientEvent =
+  | {
+      kind: 'state'
+      state: VoiceClientCallState
+      reason?: string
+      mossSessionId?: string
+    }
+  | {
+      kind: 'transcript'
+      speaker: 'user' | 'assistant'
+      text: string
+      final: boolean
+      delegationId?: string
+      itemId?: string
+    }
+  | {
+      kind: 'interruption'
+      runId?: string
+      turnId?: string
+    }
+  | {
+      kind: 'usage'
+      audioDurationMs: number
+      videoDurationMs?: number
+      webSearchCount?: number
+      mossSessionId?: string
+    }
+  | {
+      kind: 'error'
+      code: string
+      message?: string
+      retryable?: boolean
+    }
+  | {
+      kind: 'closed'
+      reason?: VoiceCallEndReason
+      receipt?: VoiceCallReceipt
+    }
+
+export type VoiceCallServerEvent =
+  | { type: 'ready'; call: VoiceCallRecord; transcript: VoiceTranscriptEvent[] }
+  | { type: 'call'; call: VoiceCallRecord }
+  | { type: 'transcript'; event: VoiceTranscriptEvent }
+  | { type: 'interruption'; callId: string; runId?: string; turnId?: string }
+  | {
+      type: 'cap_warning'
+      callId: string
+      cap: VoiceCallCap
+      call: VoiceCallRecord
+      elapsedMs: number
+      estimatedCostCny: number
+    }
+  | { type: 'end_requested'; callId: string; reason: VoiceCallEndReason }
+  | { type: 'ended'; call: VoiceCallRecord }
+  | { type: 'error'; callId: string; code: string; message?: string; retryable?: boolean }
+
+export type VoiceCallStartResult = {
+  call: VoiceCallRecord
+  botName: string
+  grant: VoiceMossGrant
+  model: string
+  apiBaseUrl: string
+}
+
+export type VoiceCallResumeGrantResult = {
+  grant: VoiceMossGrant
+  model: string
+  expiresAt: number | null
+  apiBaseUrl: string
+}
+
+export type VoiceCallClientEventInput = {
+  callId: string
+  seq: number
+  at?: number
+  event: VoiceCallClientEvent
+}
+
 export function estimateVoiceCallCostCny(elapsedMs: number, caps: VoiceCallCapSnapshot): number {
   const minutes = Math.max(0, elapsedMs) / 60_000
   return Math.max(0, minutes * caps.cnyPerMinute)

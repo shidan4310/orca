@@ -23,6 +23,7 @@ describe('realtime voice settings', () => {
     expect(normalizeRealtimeVoiceSettings(undefined)).toEqual(DEFAULT_REALTIME_VOICE_SETTINGS)
     expect(
       normalizeRealtimeVoiceSettings({
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: malformed persisted settings are simulated for the normalizer.
         enabled: 'yes' as unknown as boolean,
         model: 'bad\nmodel',
         defaultMaxDurationMinutes: 0,
