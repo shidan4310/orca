@@ -1,4 +1,9 @@
-import { defineMethod, defineStreamingMethod, type RpcContext } from '../../core'
+import {
+  defineMethod,
+  defineStreamingMethod,
+  InvalidArgumentError,
+  type RpcContext
+} from '../../core'
 import {
   VoiceCallEnd,
   VoiceCallEventParams,
@@ -7,6 +12,7 @@ import {
   VoiceCallStart,
   VoiceCallSubscribeParams,
   VoiceMossKeySet,
+  VoicePendingActionDecide,
   VoiceThreadGet
 } from '../../../../../shared/rpc-contract/voice/voice-params'
 import {
@@ -95,6 +101,21 @@ export const VOICE_RPC_METHODS = [
         throw new VoiceCallError('bot_not_found')
       }
       return getVoiceCallService().readThread(params.botId, params.sessionId)
+    }
+  }),
+  defineMethod({
+    name: 'voice.pending.decide',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: VoicePendingActionDecide,
+    handler: async ({ actionId, decision }, context) => {
+      if (context.caller?.kind !== 'desktop' || context.plugin !== undefined) {
+        throw new InvalidArgumentError(
+          'Only an owner’s Orca desktop window can confirm a voice action.'
+        )
+      }
+      const action = getVoiceCallService().decidePendingAction(actionId, decision)
+      return { action }
     }
   }),
   defineMethod({

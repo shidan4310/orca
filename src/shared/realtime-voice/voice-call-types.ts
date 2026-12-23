@@ -104,6 +104,7 @@ export type VoicePendingAction = {
   risk: VoicePendingActionRisk
   summary: string
   argsDigest: string
+  requiredSource: VoicePendingActionDecisionSource
   expiresAt: number
   status: VoicePendingActionStatus
   decisionSource: VoicePendingActionDecisionSource | null
@@ -221,6 +222,7 @@ export type VoiceCallServerEvent =
     }
   | { type: 'end_requested'; callId: string; reason: VoiceCallEndReason }
   | { type: 'ended'; call: VoiceCallRecord }
+  | { type: 'pending_action'; action: VoicePendingAction }
   | { type: 'error'; callId: string; code: string; message?: string; retryable?: boolean }
 
 export type VoiceCallStartResult = {

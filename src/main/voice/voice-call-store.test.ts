@@ -43,6 +43,7 @@ function makePendingAction(overrides: Partial<VoicePendingAction> = {}): VoicePe
     risk: 'mutate',
     summary: 'Add an item',
     argsDigest: 'sha256:abc',
+    requiredSource: 'voice',
     expiresAt: 61_000,
     status: 'pending',
     decisionSource: null,

@@ -1,7 +1,8 @@
 import type {
   VoiceCallCap,
   VoiceCallEndReason,
-  VoiceCallServerEvent
+  VoiceCallServerEvent,
+  VoiceTranscriptEvent
 } from '../../shared/realtime-voice/voice-call-types'
 import type { VoiceCallStore } from './voice-call-store'
 
@@ -18,6 +19,8 @@ export type VoiceCallRuntimeContext = {
   rendererEndGraceMs: number
   runtimes: Map<string, CallRuntimeState>
   emit: (callId: string, event: VoiceCallServerEvent) => void
+  onCallEnded?: (callId: string) => void
+  onUserTranscript?: (event: VoiceTranscriptEvent) => void
   setTimeout: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>
   clearTimeout: (handle: ReturnType<typeof setTimeout>) => void
 }

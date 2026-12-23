@@ -3,6 +3,7 @@ import { resolveMossApiKey } from './moss-credential-commands'
 import { MossGrantBroker } from './moss-grant-broker'
 import { MossLiveAdapter } from './moss-live-adapter'
 import { VoiceCallService } from './voice-call-service'
+import type { VoiceActionGate } from './voice-action-gate'
 import { VoiceCallStore, voiceCallStoreFile } from './voice-call-store'
 
 type VoiceCallServiceSlot = {
@@ -45,6 +46,10 @@ export function warmVoiceCallServiceStartup(): void {
       error instanceof Error ? error.message : 'unknown error'
     )
   }
+}
+
+export function getVoiceActionGate(): VoiceActionGate | null {
+  return slot?.service.actionGate ?? null
 }
 
 export function resetVoiceCallServiceForTests(): void {

@@ -135,6 +135,7 @@ export const VoicePendingActionSchema = lazyZodSchema(() =>
     risk: z.enum(VOICE_PENDING_ACTION_RISKS),
     summary: z.string().max(10_000),
     argsDigest: NonEmptyText,
+    requiredSource: z.enum(VOICE_PENDING_ACTION_DECISION_SOURCES),
     expiresAt: Timestamp,
     status: z.enum(VOICE_PENDING_ACTION_STATUSES),
     decisionSource: z.enum(VOICE_PENDING_ACTION_DECISION_SOURCES).nullable(),

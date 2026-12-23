@@ -112,6 +112,9 @@ function handleTranscriptEvent(
   }
   if (ctx.store.appendTranscriptEvent(saved)) {
     ctx.emit(call.callId, { type: 'transcript', event: saved })
+    if (saved.final && saved.speaker === 'user') {
+      ctx.onUserTranscript?.(saved)
+    }
   }
 }
 

@@ -48,6 +48,7 @@ function pending(call: VoiceCallRecord): VoicePendingAction {
     risk: 'mutate',
     summary: 'Add item',
     argsDigest: 'sha256:x',
+    requiredSource: 'voice',
     expiresAt: 61_000,
     status: 'pending',
     decisionSource: null,

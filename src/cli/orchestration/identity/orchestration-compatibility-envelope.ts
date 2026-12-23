@@ -1,11 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readInjectedAgentSessionId } from '../../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
 import { readOrchestrationCompatibilityEvidence } from '../../../shared/orchestration/orchestration-compatibility-evidence'
-import {
-  BOT_ITEM_READ_METHOD_NAMES,
-  BOT_ITEM_WRITE_METHOD_NAMES
-} from '../../../shared/bots/bot-items'
-import { CONNECTOR_POST_METHOD_NAMES } from '../../../shared/connectors/connector-action-metadata'
+import { BOT_ITEM_READ_METHOD_NAMES } from '../../../shared/bots/bot-items'
 import type { RuntimeOrchestrationEnvelope } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 
 export function createOrchestrationCompatibilityEnvelope(
@@ -32,24 +28,7 @@ export function createChatCallerEvidence(
   return { agentSessionId }
 }
 
-/** Methods whose calling agent session the host verifies: a launch, which it records in the caller's
- *  chat (older hosts ignore the evidence), and automation, item and connector post writes, which act
- *  for that session. */
-const SESSION_EVIDENCE_METHODS: ReadonlySet<string> = new Set([
-  'agent.launch',
-  'agent.launchReplay',
-  'automation.create',
-  'automation.update',
-  'bots.update',
-  ...BOT_ITEM_WRITE_METHOD_NAMES,
-  ...CONNECTOR_POST_METHOD_NAMES
-])
-
 const BOT_ITEM_READS: ReadonlySet<string> = new Set(BOT_ITEM_READ_METHOD_NAMES)
-
-function namesChatCaller(method: string): boolean {
-  return SESSION_EVIDENCE_METHODS.has(method) || method.startsWith('browser.')
-}
 
 function namesDesktopBridgeCaller(method: string): boolean {
   return (
@@ -118,8 +97,10 @@ export class OrchestrationRequestEvidence {
     if (namesDesktopBridgeCaller(method) && !request.remote && this.bridgeCaller) {
       return { orchestrationCompatibilityEvidence: this.bridgeCaller }
     }
-    return namesChatCaller(method) && !request.remote && this.chatCaller
-      ? { orchestrationCompatibilityEvidence: this.chatCaller }
-      : {}
+    if (!request.remote && this.chatCaller) {
+      // Local agent commands name their chat so the backend can enforce voice-action policy.
+      return { orchestrationCompatibilityEvidence: this.chatCaller }
+    }
+    return {}
   }
 }

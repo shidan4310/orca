@@ -2,35 +2,41 @@ import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import SyncDatabase from '../sqlite/sync-database'
 import { hardenSqliteDatabaseFiles } from '../sqlite/harden-database-files'
-import {
-  estimateVoiceCallCostCny,
-  type VoiceActionAuditEntry,
-  type VoiceCallEndReason,
-  type VoiceCallRecord,
-  type VoiceCallState,
-  type VoicePendingAction,
-  type VoicePendingActionDecisionSource,
-  type VoiceTranscriptEvent
+import type {
+  VoiceActionAuditEntry,
+  VoiceCallEndReason,
+  VoiceCallRecord,
+  VoiceCallState,
+  VoicePendingAction,
+  VoicePendingActionDecisionSource,
+  VoiceTranscriptEvent
 } from '../../shared/realtime-voice/voice-call-types'
 import { VOICE_CALLS_SCHEMA, callOfRow } from './voice-call-store-rows'
 import {
   appendActionAudit,
   appendTranscriptEvent,
-  completePendingAction,
-  createPendingAction,
-  decidePendingAction,
-  expirePendingActions,
-  getPendingAction,
   listActionAudit,
-  listPendingActions,
   listTranscriptEvents,
   deleteCall,
   deleteCallsForBot,
   deleteCallsForVoiceSession,
   getActiveCallForVoiceSession,
+  getLatestCallForVoiceSession,
   listCallsForVoiceSession,
   updateVoiceSessionId
 } from './voice-call-store-records'
+import {
+  completePendingAction,
+  createPendingAction,
+  decidePendingAction,
+  expirePendingAction,
+  expirePendingActions,
+  getOpenPendingActionForCall,
+  getPendingAction,
+  listOpenPendingActions,
+  listPendingActions
+} from './voice-call-store-pending-records'
+import { recoverOrphanedCalls } from './voice-call-store-recovery'
 
 export function voiceCallStoreFile(userDataPath: string): string {
   return join(userDataPath, 'voice-calls.sqlite')
@@ -52,6 +58,12 @@ export class VoiceCallStore {
       PRAGMA temp_store = MEMORY;
     `)
     db.exec(VOICE_CALLS_SCHEMA)
+    const pendingColumns = db.prepare(`PRAGMA table_info(voice_pending_actions)`).all()
+    if (!pendingColumns.some((column) => column.name === 'required_source')) {
+      db.exec(
+        `ALTER TABLE voice_pending_actions ADD COLUMN required_source TEXT NOT NULL DEFAULT 'voice'`
+      )
+    }
     hardenSqliteDatabaseFiles(path)
     return new VoiceCallStore(db)
   }
@@ -113,6 +125,10 @@ export class VoiceCallStore {
 
   getActiveCallForVoiceSession(voiceSessionId: string): VoiceCallRecord | null {
     return getActiveCallForVoiceSession(this.db, voiceSessionId)
+  }
+
+  getLatestCallForVoiceSession(voiceSessionId: string): VoiceCallRecord | null {
+    return getLatestCallForVoiceSession(this.db, voiceSessionId)
   }
 
   listCallsForVoiceSession(voiceSessionId: string): VoiceCallRecord[] {
@@ -210,42 +226,11 @@ export class VoiceCallStore {
     return row ? callOfRow(row) : null
   }
 
-  /** Startup recovery: active calls left behind by a dead process become ended. */
   recoverOrphanedCalls(
     now = Date.now(),
     endReason: VoiceCallEndReason = 'orphan_recovered'
   ): VoiceCallRecord[] {
-    const active = this.listActiveCalls()
-    if (active.length === 0) {
-      return []
-    }
-    const recovered: VoiceCallRecord[] = []
-    this.db.exec('BEGIN IMMEDIATE')
-    try {
-      for (const call of active) {
-        const durationMs = Math.max(call.durationMs, now - call.startedAt)
-        const estimatedCostCny = Math.max(
-          call.estimatedCostCny,
-          estimateVoiceCallCostCny(durationMs, call.caps)
-        )
-        const ended = this.finishCall(call.callId, {
-          endReason,
-          endedAt: now,
-          durationMs,
-          estimatedCostCny
-        })
-        if (ended) {
-          recovered.push(ended)
-        }
-      }
-      this.db.exec('COMMIT')
-      return recovered
-    } catch (error) {
-      if (this.db.isTransaction) {
-        this.db.exec('ROLLBACK')
-      }
-      throw error
-    }
+    return recoverOrphanedCalls(this.db, now, endReason)
   }
 
   appendTranscriptEvent(event: VoiceTranscriptEvent): boolean {
@@ -271,6 +256,14 @@ export class VoiceCallStore {
     return listPendingActions(this.db, callId)
   }
 
+  getOpenPendingActionForCall(callId: string): VoicePendingAction | null {
+    return getOpenPendingActionForCall(this.db, callId)
+  }
+
+  listOpenPendingActions(): VoicePendingAction[] {
+    return listOpenPendingActions(this.db)
+  }
+
   decidePendingAction(
     id: string,
     decision: {
@@ -284,6 +277,10 @@ export class VoiceCallStore {
 
   expirePendingActions(now = Date.now(), callId?: string): number {
     return expirePendingActions(this.db, now, callId)
+  }
+
+  expirePendingAction(id: string, at = Date.now()): VoicePendingAction | null {
+    return expirePendingAction(this.db, id, at)
   }
 
   completePendingAction(

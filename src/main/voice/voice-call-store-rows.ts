@@ -39,6 +39,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS voice_calls_one_active_per_bot
   ON voice_calls (bot_id) WHERE ended_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_voice_calls_bot_started
   ON voice_calls (bot_id, started_at DESC);
+CREATE INDEX IF NOT EXISTS idx_voice_calls_voice_session
+  ON voice_calls (voice_session_id, started_at DESC);
 CREATE TABLE IF NOT EXISTS voice_transcript_events (
   call_id TEXT NOT NULL,
   seq INTEGER NOT NULL,
@@ -60,6 +62,7 @@ CREATE TABLE IF NOT EXISTS voice_pending_actions (
   risk TEXT NOT NULL,
   summary TEXT NOT NULL,
   args_digest TEXT NOT NULL,
+  required_source TEXT NOT NULL DEFAULT 'voice',
   expires_at INTEGER NOT NULL,
   status TEXT NOT NULL,
   decision_source TEXT,
@@ -180,7 +183,13 @@ export function pendingActionOfRow(row: SqliteRow): VoicePendingAction | null {
     row.decision_source === null
       ? null
       : oneOf(VOICE_PENDING_ACTION_DECISION_SOURCES, row.decision_source)
-  if (!risk || !status || (row.decision_source !== null && !decisionSource)) {
+  const requiredSource = oneOf(
+    VOICE_PENDING_ACTION_DECISION_SOURCES,
+    row.required_source === null || row.required_source === undefined
+      ? 'voice'
+      : row.required_source
+  )
+  if (!risk || !status || !requiredSource || (row.decision_source !== null && !decisionSource)) {
     return null
   }
   return {
@@ -193,6 +202,7 @@ export function pendingActionOfRow(row: SqliteRow): VoicePendingAction | null {
     risk,
     summary: text(row, 'summary'),
     argsDigest: text(row, 'args_digest'),
+    requiredSource,
     expiresAt: integer(row, 'expires_at'),
     status,
     decisionSource,

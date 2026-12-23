@@ -1206,6 +1206,7 @@ import {
   VoiceCallStart,
   VoiceCallSubscribeParams,
   VoiceMossKeySet,
+  VoicePendingActionDecide,
   VoiceThreadGet
 } from './voice/voice-params'
 import {
@@ -2627,6 +2628,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'voice.mossKey.clear': null,
   'voice.mossKey.set': VoiceMossKeySet,
   'voice.mossKey.status': null,
+  'voice.pending.decide': VoicePendingActionDecide,
   'voice.thread.get': VoiceThreadGet,
   'webhooks.call': WebhookCallShow,
   'webhooks.calls': WebhookCalls,

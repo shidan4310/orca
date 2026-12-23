@@ -24,6 +24,31 @@ describe('the session a connector call names', () => {
     }
   })
 
+  it('sends same-host session provenance on other local commands so voice policy can identify them', () => {
+    const evidence = new OrchestrationRequestEvidence({ ORCA_AGENT_SESSION_ID: CHAT })
+    expect(
+      evidence.envelopeFor('linear.issueAddComment', {
+        remote: false,
+        mutation: true,
+        requestId: undefined
+      }).orchestrationCompatibilityEvidence?.agentSessionId
+    ).toBe(CHAT)
+    expect(
+      evidence.envelopeFor('files.delete', {
+        remote: false,
+        mutation: true,
+        requestId: undefined
+      }).orchestrationCompatibilityEvidence?.agentSessionId
+    ).toBe(CHAT)
+    expect(
+      evidence.envelopeFor('files.delete', {
+        remote: true,
+        mutation: true,
+        requestId: undefined
+      }).orchestrationCompatibilityEvidence
+    ).toBeUndefined()
+  })
+
   it('sends same-host terminal identity on browser commands without leaking secrets or WSL stamps', () => {
     const opts = { remote: false, mutation: false, requestId: undefined }
     const local = new OrchestrationRequestEvidence({

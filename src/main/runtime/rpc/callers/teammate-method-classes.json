@@ -1350,6 +1350,7 @@
     "voice.thread.get",
     "voice.mossKey.set",
     "voice.mossKey.status",
+    "voice.pending.decide",
     "webhooks.call",
     "window.claim",
     "window.destinations",

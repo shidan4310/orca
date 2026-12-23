@@ -13,7 +13,14 @@ export const VOICE_CALL_ERROR_CODES = [
   'voice_session_mismatch',
   'voice_session_failed',
   'voice_thread_not_found',
-  'voice_invalid_event'
+  'voice_invalid_event',
+  'voice_action_pending',
+  'voice_action_denied',
+  'voice_action_expired',
+  'voice_action_external_denied',
+  'voice_action_wrong_source',
+  'voice_action_not_found',
+  'voice_action_not_pending'
 ] as const
 
 export type VoiceCallErrorCode = (typeof VOICE_CALL_ERROR_CODES)[number]
@@ -34,7 +41,14 @@ const MESSAGES: Record<VoiceCallErrorCode, string> = {
   voice_session_mismatch: 'Voice session does not match the active call.',
   voice_session_failed: 'Could not start a voice thread for this call.',
   voice_thread_not_found: 'Voice thread not found.',
-  voice_invalid_event: 'Invalid voice call event.'
+  voice_invalid_event: 'Invalid voice call event.',
+  voice_action_pending: 'Another voice action is waiting for confirmation.',
+  voice_action_denied: 'The voice action was canceled.',
+  voice_action_expired: 'The voice action expired before it was confirmed.',
+  voice_action_external_denied: 'Voice calls cannot send external messages in this version.',
+  voice_action_wrong_source: 'This voice action needs a different confirmation.',
+  voice_action_not_found: 'Pending voice action not found.',
+  voice_action_not_pending: 'Pending voice action is no longer waiting.'
 }
 
 export class VoiceCallError extends Error {

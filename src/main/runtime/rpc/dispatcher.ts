@@ -3,7 +3,6 @@ import { afterRequestWrites } from '../../persistence/request-write-scope'
 import {
   isStreamingMethod,
   type RpcAnyMethodDeclaration,
-  type RpcEnvelopeMeta,
   type RpcMethod,
   type RpcRequest,
   type RpcResponse,
@@ -22,10 +21,12 @@ import { recordRuntimeFeatureInteraction } from './dispatch/runtime-feature-inte
 import type { RpcCallerScope } from './callers/rpc-caller-scope'
 import { runWithActiveRpcCaller } from './callers/active-call'
 import { activeRpcDesktopBridgeRequester } from '../desktop-browser-bridge/desktop-browser-bridge-requester'
-import { admitRpcRequest } from './dispatch/rpc-request-admission-prologue'
+import { admitDispatcherRequest } from './dispatch/dispatcher-admission'
 import { resolveOrcadFeatureRequirement, rpcMethodFeatureWait } from './startup/orcad-readiness'
 import { LazyRpcMethodLoader, type LazyRpcMethodGroup } from './lazy-rpc-method-group'
 import { traceTrackedRpcCall } from '../../observability/slow-rpc-trace'
+import type { VoiceActionGate } from '../../voice/voice-action-gate'
+import { prepareDispatcherVoiceAction } from './dispatch/dispatcher-voice-action'
 
 export type DispatcherOptions = {
   runtime: OrcaRuntimeService
@@ -34,6 +35,8 @@ export type DispatcherOptions = {
   lazyGroups?: readonly LazyRpcMethodGroup[]
   /** Pins every call to this scope, for in-process bridges that relay a non-owner caller. */
   callerScope?: RpcCallerScope
+  /** Voice action gate override; undefined resolves the runtime gate lazily, null disables it. */
+  voiceActionGate?: VoiceActionGate | null
 }
 
 type AdmittedUnaryCall = {
@@ -48,12 +51,14 @@ export class RpcDispatcher {
   private readonly lazyLoader: LazyRpcMethodLoader
   private readonly orchestrationRouting: OrchestrationDispatchRouting
   private readonly pinnedCallerScope: RpcCallerScope | undefined
+  private readonly voiceActionGate: VoiceActionGate | null | undefined
 
-  constructor({ runtime, methods, lazyGroups = [], callerScope }: DispatcherOptions) {
-    this.runtime = runtime
-    this.pinnedCallerScope = callerScope
-    this.lazyLoader = new LazyRpcMethodLoader(methods, lazyGroups)
-    this.orchestrationRouting = new OrchestrationDispatchRouting(runtime)
+  constructor(options: DispatcherOptions) {
+    this.runtime = options.runtime
+    this.pinnedCallerScope = options.callerScope
+    this.voiceActionGate = options.voiceActionGate
+    this.lazyLoader = new LazyRpcMethodLoader(options.methods, options.lazyGroups ?? [])
+    this.orchestrationRouting = new OrchestrationDispatchRouting(options.runtime)
   }
 
   /** Loads the lazy group serving `methodName`, if any; returns its caller policy, null if unregistered. */
@@ -73,7 +78,10 @@ export class RpcDispatcher {
     options?: RpcDispatchStreamingOptions
   ): Promise<RpcResponse> {
     const meta = this.meta()
-    const pendingAdmission = this.admit(
+    const pendingAdmission = admitDispatcherRequest(
+      this.runtime,
+      this.lazyLoader,
+      this.pinnedCallerScope,
       request,
       options,
       meta,
@@ -125,7 +133,10 @@ export class RpcDispatcher {
     options?: RpcDispatchStreamingOptions
   ): Promise<void> {
     const meta = this.meta()
-    const pendingAdmission = this.admit(
+    const pendingAdmission = admitDispatcherRequest(
+      this.runtime,
+      this.lazyLoader,
+      this.pinnedCallerScope,
       rawRequest,
       options,
       meta,
@@ -183,28 +194,6 @@ export class RpcDispatcher {
     } catch (error) {
       reply(mapDispatcherError(request, meta, error))
     }
-  }
-
-  private admit<M extends RpcMethod | RpcStreamingMethod>(
-    request: RpcRequest,
-    options: RpcDispatchStreamingOptions | undefined,
-    meta: RpcEnvelopeMeta,
-    isTransportSupported: (method: RpcMethod | RpcStreamingMethod) => method is M
-  ) {
-    const loadPending = this.lazyLoader.ensureMethodLoaded(request.method)
-    const runAdmit = () =>
-      admitRpcRequest(
-        {
-          runtime: this.runtime,
-          registry: this.lazyLoader.registry,
-          meta,
-          pinnedCallerScope: this.pinnedCallerScope
-        },
-        request,
-        options,
-        isTransportSupported
-      )
-    return loadPending ? loadPending.then(runAdmit) : runAdmit()
   }
 
   private async invokeUnary(
@@ -267,15 +256,16 @@ export class RpcDispatcher {
       legacyCoordinator,
       (callerFingerprint, mutation) => {
         const legacyCoordinatorRunId = legacyCoordinator?.revalidate()
-        // With main owning the layout, no reply goes out before the writes its call queued commit.
-        // A layout-write method's reply already waits, and names the frame after its writes.
-        const answer = (call: () => unknown): unknown =>
-          method.answersLayoutWrite !== true ? afterRequestWrites(async () => call()) : call()
         return runWithActiveRpcCaller(
           context.caller,
-          () =>
-            answer(() =>
-              method.handler(effectiveParams, {
+          async () => {
+            const gated = await prepareDispatcherVoiceAction(
+              request,
+              effectiveParams,
+              this.voiceActionGate
+            )
+            try {
+              const contextWithEvidence = {
                 ...context,
                 authenticatedCallerFingerprint:
                   mutation?.identity.callerFingerprint ?? callerFingerprint,
@@ -292,8 +282,20 @@ export class RpcDispatcher {
                 orchestrationCompatibilityCallerAuthority:
                   compatibility.orchestrationCompatibilityCallerAuthority,
                 orchestrationCompatibilityEvidence: request.orchestrationCompatibilityEvidence
-              })
-            ),
+              }
+              const invoke = () => method.handler(effectiveParams, contextWithEvidence)
+              // With main owning the layout, replies wait for writes the call queued.
+              const result =
+                method.answersLayoutWrite !== true
+                  ? await afterRequestWrites(async () => invoke())
+                  : await invoke()
+              gated?.complete()
+              return result
+            } catch (error) {
+              gated?.complete(error)
+              throw error
+            }
+          },
           request.orchestrationCompatibilityEvidence?.agentSessionId,
           context.deviceSelf?.clientInstanceId(),
           context.clientKind === 'mobile' &&
@@ -314,7 +316,7 @@ export class RpcDispatcher {
     return result
   }
 
-  private meta(): RpcEnvelopeMeta {
+  private meta() {
     return { runtimeId: this.runtime.getRuntimeId() }
   }
 }

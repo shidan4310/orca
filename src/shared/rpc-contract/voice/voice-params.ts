@@ -1,6 +1,5 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
-import { VOICE_PENDING_ACTION_DECISION_SOURCES } from '../../realtime-voice/voice-call-types'
 import { VoiceCallClientEventSchema } from '../../realtime-voice/voice-call-schemas'
 import { OptionalString, requiredString } from '../rpc-param-primitives'
 
@@ -82,10 +81,9 @@ export const VoiceThreadGet = lazyZodSchema(() =>
 )
 
 export const VoicePendingActionDecide = lazyZodSchema(() =>
-  z.object({
+  z.strictObject({
     actionId: requiredString('Missing pending action ID'),
-    decision: z.enum(['approved', 'denied']),
-    source: z.enum(VOICE_PENDING_ACTION_DECISION_SOURCES)
+    decision: z.enum(['approved', 'denied'])
   })
 )
 

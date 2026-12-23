@@ -105,6 +105,7 @@ export function requestCallEnd(
     runtime.capTimer = null
   }
   ctx.store.updateCallState(callId, 'ending', ctx.now())
+  ctx.onCallEnded?.(callId)
   const updated = ctx.store.getCall(callId)
   if (updated) {
     ctx.emit(callId, { type: 'call', call: updated })
@@ -121,6 +122,7 @@ export function finalizeCall(
   reason: VoiceCallEndReason,
   receipt?: VoiceCallReceipt
 ): VoiceCallRecord | null {
+  ctx.onCallEnded?.(callId)
   const runtime = ctx.runtimes.get(callId)
   if (runtime) {
     clearRuntimeTimers(ctx, runtime)
