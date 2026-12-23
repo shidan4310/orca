@@ -1,4 +1,4 @@
-import type { CallEvent } from '@mossai/mosslive/webrtc'
+import type { CallEvent, ClientEvent } from '@mossai/mosslive/webrtc'
 import type {
   VoiceCallState,
   VoiceCallRecord,
@@ -7,6 +7,7 @@ import type {
   VoiceCallClientEvent,
   VoiceCallServerEvent,
   VoiceCallReceipt,
+  VoicePendingAction,
   VoiceMossGrant,
   VoiceCallEndReason
 } from '../../../../shared/realtime-voice/voice-call-types'
@@ -37,7 +38,18 @@ export type VoiceCallUiState = {
   errorCode: string | null
   errorMessage: string | null
   endReason: VoiceCallEndReason | null
+  pendingAction: VoicePendingAction | null
+  pendingDecision: 'approved' | 'denied' | null
+  pendingError: string | null
 }
+
+export const BUSY_VOICE_CALL_UI_STATUSES: ReadonlySet<VoiceCallUiStatus> = new Set([
+  'starting',
+  'connecting',
+  'active',
+  'reconnecting',
+  'ending'
+])
 
 export const INITIAL_VOICE_CALL_UI_STATE: VoiceCallUiState = {
   status: 'idle',
@@ -54,7 +66,14 @@ export const INITIAL_VOICE_CALL_UI_STATE: VoiceCallUiState = {
   warning: null,
   errorCode: null,
   errorMessage: null,
-  endReason: null
+  endReason: null,
+  pendingAction: null,
+  pendingDecision: null,
+  pendingError: null
+}
+
+export type VoicePendingDecideResult = {
+  action: VoicePendingAction
 }
 
 export type VoiceCallRpc = {
@@ -74,6 +93,10 @@ export type VoiceCallRpc = {
     sessionId: string,
     controlCredential: string
   ): Promise<VoiceCallResumeGrantResult>
+  decidePendingAction(
+    actionId: string,
+    decision: 'approved' | 'denied'
+  ): Promise<VoicePendingDecideResult>
 }
 
 export type VoiceAudioHandles = {
@@ -96,6 +119,7 @@ export type VoiceRtcCall = {
   hangup(): Promise<VoiceCallReceipt | undefined>
   resume(): Promise<void>
   setOutputMuted(muted: boolean): void
+  sendEvent(event: ClientEvent): boolean
 }
 
 export type VoiceCallClientDeps = {

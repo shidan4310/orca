@@ -27272,6 +27272,28 @@
         "callSection": "Voice call {{time}}",
         "cost": "≈ CNY {{cost}}",
         "callEmpty": "No captions were captured for this call."
+      },
+      "pending": {
+        "riskDestructive": "Destructive",
+        "riskMutate": "Needs confirmation",
+        "riskRead": "Read-only",
+        "tierVoice": "Voice confirmation",
+        "tierUi": "Screen confirmation",
+        "cardLabel": "Pending action confirmation",
+        "voiceHint": "Waiting for voice confirmation (等待语音确认：请说 确认 / 取消).",
+        "uiHint": "Voice alone cannot approve this. Use the screen buttons: “确认执行” or “取消”.",
+        "confirm": "Confirm (确认执行)",
+        "cancel": "Cancel (取消)",
+        "expiresIn": "Expires in {{seconds}}s",
+        "expired": "Expired",
+        "errors": {
+          "expired": "This confirmation expired. The action was not run.",
+          "denied": "The action was canceled.",
+          "wrongSource": "This action cannot be confirmed this way.",
+          "notPending": "This confirmation is no longer waiting.",
+          "busy": "Another confirmation is already waiting.",
+          "generic": "Could not send the confirmation. Try again."
+        }
       }
     }
   },

@@ -117,6 +117,10 @@ export class VoiceCallService {
     return this.store.listTranscriptEvents(callId)
   }
 
+  getOpenPendingAction(callId: string): VoicePendingAction | null {
+    return this.store.getOpenPendingActionForCall(callId)
+  }
+
   startCall(input: StartVoiceCallInput): Promise<VoiceCallStartResult> {
     return startVoiceCall(
       {

@@ -9,6 +9,7 @@ import {
   voiceEndReasonLabel
 } from './voice-call-copy'
 import { useVoiceCallClient, useVoiceCallState } from './voice-call-client-instance'
+import { VoicePendingActionCard } from './VoicePendingActionCard'
 
 export function VoiceCallPanel(): React.JSX.Element | null {
   const t = useTranslate()
@@ -22,6 +23,14 @@ export function VoiceCallPanel(): React.JSX.Element | null {
   const connected =
     state.status === 'active' || state.status === 'reconnecting' || state.status === 'ending'
   const canAct = state.status === 'active' || state.status === 'reconnecting'
+  const pendingAction =
+    state.pendingAction?.status === 'pending' &&
+    state.status !== 'ending' &&
+    state.status !== 'ended' &&
+    state.status !== 'error'
+      ? state.pendingAction
+      : null
+  const pendingNowMs = state.startedAt !== null ? state.startedAt + state.elapsedMs : 0
   const statusLabel = (() => {
     switch (state.status) {
       case 'starting':
@@ -142,6 +151,16 @@ export function VoiceCallPanel(): React.JSX.Element | null {
 
         {state.status === 'ended' ? (
           <p className="text-xs text-muted-foreground">{voiceEndReasonLabel(t, state.endReason)}</p>
+        ) : null}
+
+        {pendingAction ? (
+          <VoicePendingActionCard
+            action={pendingAction}
+            nowMs={pendingNowMs}
+            busyDecision={state.pendingDecision}
+            errorCode={state.pendingError}
+            onDecide={(decision) => void client.decidePendingAction(decision)}
+          />
         ) : null}
 
         <div className="flex items-center gap-2">

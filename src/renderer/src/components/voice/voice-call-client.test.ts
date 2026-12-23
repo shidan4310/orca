@@ -4,7 +4,8 @@ import type {
   VoiceCallClientEvent,
   VoiceCallRecord,
   VoiceCallStartResult,
-  VoiceMossGrant
+  VoiceMossGrant,
+  VoicePendingAction
 } from '../../../../shared/realtime-voice/voice-call-types'
 import { VoiceCallClient } from './voice-call-client'
 import type {
@@ -46,6 +47,30 @@ function makeCall(overrides: Partial<VoiceCallRecord> = {}): VoiceCallRecord {
   }
 }
 
+function makePendingAction(overrides: Partial<VoicePendingAction> = {}): VoicePendingAction {
+  return {
+    id: 'pending-1',
+    callId: 'call-1',
+    botId: 'bot-1',
+    voiceSessionId: 'voice-session-1',
+    turnId: null,
+    kind: 'files.write',
+    risk: 'mutate',
+    summary: 'Write file',
+    argsDigest: 'sha256:abc',
+    requiredSource: 'voice',
+    expiresAt: 30_000,
+    status: 'pending',
+    decisionSource: null,
+    decidedAt: null,
+    executedAt: null,
+    error: null,
+    createdAt: 0,
+    updatedAt: 0,
+    ...overrides
+  }
+}
+
 async function flushAsync(): Promise<void> {
   for (let index = 0; index < 6; index += 1) {
     await Promise.resolve()
@@ -56,7 +81,13 @@ function sdkEvent(action: string, data: Record<string, unknown> = {}): CallEvent
   return { kind: 'event', action, data }
 }
 
-function makeHarness(options: { startError?: unknown; audioError?: unknown } = {}) {
+function makeHarness(
+  options: {
+    startError?: unknown
+    audioError?: unknown
+    subscribeEvent?: unknown
+  } = {}
+) {
   let now = 0
   let intervalCallback: (() => void) | null = null
   let backendOnEvent: ((event: unknown) => void) | null = null
@@ -90,6 +121,9 @@ function makeHarness(options: { startError?: unknown; audioError?: unknown } = {
     }),
     subscribe: vi.fn(async (_callId, onEvent) => {
       backendOnEvent = onEvent
+      if (options.subscribeEvent !== undefined) {
+        onEvent(options.subscribeEvent)
+      }
       return unsub
     }),
     sendEvent: vi.fn(async (callId, seq, event) => {
@@ -101,13 +135,17 @@ function makeHarness(options: { startError?: unknown; audioError?: unknown } = {
       model: 'moss-live-1.1',
       expiresAt: 1,
       apiBaseUrl: 'https://api.mosi.cn'
+    })),
+    decidePendingAction: vi.fn(async (_actionId, decision) => ({
+      action: makePendingAction({ status: decision === 'approved' ? 'approved' : 'denied' })
     }))
   }
   const rtc: VoiceRtcCall = {
     sessionId: 'moss-session-1',
     hangup: vi.fn(async () => ({ sessionId: 'moss-session-1', audioDurationMs: 4_000 })),
     resume: vi.fn(async () => {}),
-    setOutputMuted: vi.fn()
+    setOutputMuted: vi.fn(),
+    sendEvent: vi.fn(() => true)
   }
   const openAudio = vi.fn(async () => {
     if (options.audioError) {
@@ -313,5 +351,190 @@ describe('VoiceCallClient', () => {
       endReason: 'cost_cap'
     })
     expect(endedHarness.audio.close).toHaveBeenCalled()
+  })
+})
+
+describe('VoiceCallClient pending actions', () => {
+  it('tracks pending_action events, sends one MOSS readback, and clears resolved actions', async () => {
+    const harness = makeHarness()
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    const pending = makePendingAction({ requiredSource: 'voice', summary: 'Write notes.md' })
+    harness.backendEvent({ type: 'pending_action', action: pending })
+    expect(harness.client.getState().pendingAction).toEqual(pending)
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(1)
+    expect(harness.rtc.sendEvent).toHaveBeenCalledWith({
+      action: 'response.create',
+      event_id: 'voice-readback-pending-1',
+      response: {
+        speech: '待确认操作：Write notes.md。请说“确认”或“取消”。',
+        interrupt: true
+      }
+    })
+
+    harness.backendEvent({ type: 'pending_action', action: pending })
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(1)
+
+    harness.backendEvent({
+      type: 'pending_action',
+      action: makePendingAction({ status: 'executed', decisionSource: 'voice', executedAt: 20 })
+    })
+    expect(harness.client.getState().pendingAction).toBeNull()
+
+    const uiPending = makePendingAction({
+      id: 'pending-2',
+      requiredSource: 'ui',
+      risk: 'destructive',
+      summary: 'Delete old worktree'
+    })
+    harness.backendEvent({ type: 'pending_action', action: uiPending })
+    expect(harness.client.getState().pendingAction).toEqual(uiPending)
+    expect(harness.rtc.sendEvent).toHaveBeenLastCalledWith({
+      action: 'response.create',
+      event_id: 'voice-readback-pending-2',
+      response: {
+        speech: '待确认操作：Delete old worktree。请在屏幕上点击确认或取消。',
+        interrupt: true
+      }
+    })
+    await harness.client.hangup('user_hangup')
+    expect(harness.client.getState().pendingAction).toBeNull()
+  })
+
+  it('learns a pending action from the late subscribe snapshot and dedupes replay', async () => {
+    const harness = makeHarness()
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    const pending = makePendingAction({ summary: 'Restore worktree' })
+    harness.backendEvent({
+      type: 'ready',
+      call: makeCall({ state: 'active' }),
+      transcript: [],
+      pendingAction: pending
+    })
+    expect(harness.client.getState().pendingAction).toEqual(pending)
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(1)
+    harness.backendEvent({
+      type: 'ready',
+      call: makeCall({ state: 'active' }),
+      transcript: [],
+      pendingAction: pending
+    })
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(1)
+    harness.backendEvent({
+      type: 'ready',
+      call: makeCall({ state: 'active' }),
+      transcript: [],
+      pendingAction: null
+    })
+    expect(harness.client.getState().pendingAction).toBeNull()
+
+    const resumed = makePendingAction({ id: 'pending-3', summary: 'Restore worktree' })
+    harness.backendEvent({ type: 'pending_action', action: resumed })
+    expect(harness.client.getState().pendingAction?.id).toBe('pending-3')
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(2)
+  })
+
+  it('prevents double submits for UI-tier decisions and surfaces backend errors', async () => {
+    const harness = makeHarness()
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    let resolveDecision: ((result: { action: VoicePendingAction }) => void) | null = null
+    const pending = makePendingAction({
+      id: 'pending-ui',
+      requiredSource: 'ui',
+      risk: 'destructive',
+      summary: 'Delete worktree'
+    })
+    const decided = makePendingAction({
+      ...pending,
+      status: 'approved',
+      decisionSource: 'ui',
+      decidedAt: 20
+    })
+    vi.mocked(harness.rpc.decidePendingAction).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDecision = resolve
+        })
+    )
+    harness.backendEvent({ type: 'pending_action', action: pending })
+    const first = harness.client.decidePendingAction('approved')
+    const second = harness.client.decidePendingAction('approved')
+    await second
+    expect(harness.rpc.decidePendingAction).toHaveBeenCalledTimes(1)
+    expect(harness.rpc.decidePendingAction).toHaveBeenCalledWith('pending-ui', 'approved')
+    expect(harness.client.getState().pendingDecision).toBe('approved')
+    resolveDecision!({ action: decided })
+    await first
+    expect(harness.client.getState()).toMatchObject({
+      pendingAction: null,
+      pendingDecision: null,
+      pendingError: null
+    })
+
+    const next = makePendingAction({ id: 'pending-ui-2', requiredSource: 'ui' })
+    vi.mocked(harness.rpc.decidePendingAction).mockRejectedValueOnce({
+      code: 'voice_action_expired'
+    })
+    harness.backendEvent({ type: 'pending_action', action: next })
+    await harness.client.decidePendingAction('denied')
+    expect(harness.client.getState()).toMatchObject({
+      pendingAction: next,
+      pendingDecision: null,
+      pendingError: 'voice_action_expired'
+    })
+    harness.backendEvent({
+      type: 'pending_action',
+      action: makePendingAction({ id: 'pending-ui-2', status: 'expired' })
+    })
+    expect(harness.client.getState().pendingAction).toBeNull()
+  })
+
+  it('sends one readback after RTC activates when the subscribe snapshot already has a pending action', async () => {
+    const pending = makePendingAction({ id: 'pending-early', summary: 'Restore worktree' })
+    const harness = makeHarness({
+      subscribeEvent: {
+        type: 'ready',
+        call: makeCall({ state: 'starting' }),
+        transcript: [],
+        pendingAction: pending
+      }
+    })
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    expect(harness.client.getState().pendingAction).toEqual(pending)
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(1)
+    expect(harness.rtc.sendEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'response.create',
+        event_id: 'voice-readback-pending-early'
+      })
+    )
+  })
+
+  it('retries a readback that the RTC channel did not accept when the call becomes active again', async () => {
+    const harness = makeHarness()
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    vi.mocked(harness.rtc.sendEvent).mockReturnValueOnce(false)
+    const pending = makePendingAction({ id: 'pending-retry', summary: 'Write file' })
+    harness.backendEvent({ type: 'pending_action', action: pending })
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(1)
+    harness.handlers().onState('active')
+    await flushAsync()
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not let the screen approve voice-tier actions', async () => {
+    const harness = makeHarness()
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    const pending = makePendingAction({ id: 'pending-voice', requiredSource: 'voice' })
+    harness.backendEvent({ type: 'pending_action', action: pending })
+    await harness.client.decidePendingAction('approved')
+    await harness.client.decidePendingAction('denied')
+    expect(harness.rpc.decidePendingAction).not.toHaveBeenCalled()
+    expect(harness.client.getState().pendingAction).toEqual(pending)
   })
 })

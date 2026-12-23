@@ -110,7 +110,8 @@ export async function connectVoiceRtcCall(input: {
       return receipt ? mapSdkReceipt(receipt) : undefined
     },
     resume: () => call.resume(),
-    setOutputMuted: (muted) => call.setOutputMuted(muted)
+    setOutputMuted: (muted) => call.setOutputMuted(muted),
+    sendEvent: (event) => call.sendEvent(event)
   }
 }
 

@@ -208,7 +208,12 @@ export type VoiceCallClientEvent =
     }
 
 export type VoiceCallServerEvent =
-  | { type: 'ready'; call: VoiceCallRecord; transcript: VoiceTranscriptEvent[] }
+  | {
+      type: 'ready'
+      call: VoiceCallRecord
+      transcript: VoiceTranscriptEvent[]
+      pendingAction?: VoicePendingAction | null
+    }
   | { type: 'call'; call: VoiceCallRecord }
   | { type: 'transcript'; event: VoiceTranscriptEvent }
   | { type: 'interruption'; callId: string; runId?: string; turnId?: string }

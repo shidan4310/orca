@@ -1,8 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { VoicePendingAction } from '../../../../../shared/realtime-voice/voice-call-types'
+import type {
+  VoiceCallRecord,
+  VoicePendingAction
+} from '../../../../../shared/realtime-voice/voice-call-types'
 import { InvalidArgumentError } from '../../core'
 
-const service = vi.hoisted(() => ({ decidePendingAction: vi.fn() }))
+const service = vi.hoisted(() => ({
+  decidePendingAction: vi.fn(),
+  getCall: vi.fn(),
+  getTranscript: vi.fn(),
+  getOpenPendingAction: vi.fn(),
+  subscribe: vi.fn()
+}))
 vi.mock('../../../../voice/voice-call-service-slot', () => ({
   getVoiceCallService: () => service,
   warmVoiceCallServiceStartup: () => {},
@@ -51,5 +60,51 @@ describe('voice.pending.decide', () => {
         source: 'ui'
       }).success
     ).toBe(false)
+  })
+})
+
+describe('voice.call.subscribe snapshot', () => {
+  it('includes the open pending action for a late joiner', async () => {
+    const subscribeMethod = VOICE_RPC_METHODS.find(
+      (entry) => entry.name === 'voice.call.subscribe'
+    )!
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: subscription reads only callId and emits the real event union.
+    const call = { callId: 'call-1', state: 'active', endedAt: null } as VoiceCallRecord
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: ready snapshot serializes the pending row as-is.
+    const pending = { ...ACTION, status: 'pending' } as VoicePendingAction
+    service.getCall.mockReturnValueOnce(call)
+    service.getTranscript.mockReturnValueOnce([])
+    service.getOpenPendingAction.mockReturnValueOnce(pending)
+    service.subscribe.mockReturnValueOnce(() => {})
+    const emits: unknown[] = []
+    const cleanup = new Map<string, () => void>()
+    const controller = new AbortController()
+    const context = {
+      caller: { kind: 'desktop' },
+      connectionId: 'conn',
+      signal: controller.signal,
+      runtime: {
+        registerSubscriptionCleanup: (id: string, fn: () => void) => {
+          cleanup.set(id, fn)
+        },
+        cleanupSubscription: (id: string) => {
+          cleanup.get(id)?.()
+        }
+      }
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: subscribe handler uses only caller, signal, connection and cleanup members above.
+    const promise = subscribeMethod.handler({ callId: 'call-1' }, context as never, (event) =>
+      emits.push(event)
+    )
+    await Promise.resolve()
+    expect(emits[0]).toEqual({
+      type: 'ready',
+      call,
+      transcript: [],
+      pendingAction: pending
+    })
+    controller.abort()
+    await promise
+    expect(service.subscribe).toHaveBeenCalledWith('call-1', expect.any(Function))
   })
 })

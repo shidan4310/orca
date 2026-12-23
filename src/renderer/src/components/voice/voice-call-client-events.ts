@@ -3,7 +3,8 @@ import type {
   VoiceCallClientEvent,
   VoiceCallEndReason,
   VoiceCallRecord,
-  VoiceCallServerEvent
+  VoiceCallServerEvent,
+  VoicePendingAction
 } from '../../../../shared/realtime-voice/voice-call-types'
 import { mapSdkCallEventToClientEvent } from './voice-sdk-events'
 import type { VoiceCallUiState } from './voice-call-types'
@@ -17,6 +18,8 @@ export type VoiceCallClientEventHost = {
   isEnding(): boolean
   currentCallId(): string | null
   setState(patch: Partial<VoiceCallUiState>): void
+  setPendingAction(action: VoicePendingAction): void
+  clearPendingAction(actionId?: string): void
   cleanupLocal(): void
   enqueueEvent(event: VoiceCallClientEvent): Promise<void>
   performHangup(reason: VoiceCallEndReason): Promise<void>
@@ -45,8 +48,25 @@ export function handleBackendVoiceCallFrame(host: VoiceCallClientEventHost, raw:
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: subscription frames come from this backend's VoiceCallServerEvent union.
   const event = raw as VoiceCallServerEvent
-  if (event.type === 'ready' || event.type === 'call') {
+  if (event.type === 'ready') {
     onCallSnapshot(host, event.call)
+    if (event.call.endedAt === null && event.pendingAction?.status === 'pending') {
+      host.setPendingAction(event.pendingAction)
+    } else {
+      host.clearPendingAction()
+    }
+    return
+  }
+  if (event.type === 'call') {
+    onCallSnapshot(host, event.call)
+    return
+  }
+  if (event.type === 'pending_action') {
+    if (event.action.status === 'pending') {
+      host.setPendingAction(event.action)
+    } else {
+      host.clearPendingAction(event.action.id)
+    }
     return
   }
   if (event.type === 'cap_warning') {
@@ -64,6 +84,7 @@ export function handleBackendVoiceCallFrame(host: VoiceCallClientEventHost, raw:
     return
   }
   if (event.type === 'ended') {
+    host.clearPendingAction()
     host.cleanupLocal()
     host.setState({
       status: 'ended',
@@ -76,6 +97,7 @@ export function handleBackendVoiceCallFrame(host: VoiceCallClientEventHost, raw:
 
 function onCallSnapshot(host: VoiceCallClientEventHost, call: VoiceCallRecord): void {
   if (call.endedAt !== null) {
+    host.clearPendingAction()
     host.cleanupLocal()
     host.setState({
       status: 'ended',

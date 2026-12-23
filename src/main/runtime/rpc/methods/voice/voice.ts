@@ -218,7 +218,8 @@ export const VOICE_RPC_METHODS = [
         emit({
           type: 'ready',
           call,
-          transcript: service.getTranscript(callId)
+          transcript: service.getTranscript(callId),
+          pendingAction: service.getOpenPendingAction(callId)
         })
       })
     }

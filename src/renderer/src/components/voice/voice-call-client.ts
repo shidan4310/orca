@@ -9,22 +9,15 @@ import {
 } from './voice-call-client-events'
 import { elapsedCostPatch, startVoiceTicker, stopVoiceTicker } from './voice-call-client-lifecycle'
 import { isRecordValue, voiceErrorCodeOf, voiceErrorMessageOf } from './voice-call-client-errors'
+import { VoiceCallPendingClient } from './voice-call-pending-client'
 import {
+  BUSY_VOICE_CALL_UI_STATUSES,
   INITIAL_VOICE_CALL_UI_STATE,
   type VoiceAudioHandles,
   type VoiceCallClientDeps,
   type VoiceCallUiState,
-  type VoiceCallUiStatus,
   type VoiceRtcCall
 } from './voice-call-types'
-
-const BUSY_STATUSES: ReadonlySet<VoiceCallUiStatus> = new Set([
-  'starting',
-  'connecting',
-  'active',
-  'reconnecting',
-  'ending'
-])
 
 export class VoiceCallClient {
   private state: VoiceCallUiState = INITIAL_VOICE_CALL_UI_STATE
@@ -37,8 +30,16 @@ export class VoiceCallClient {
   private unsubscribeBackend: (() => void) | null = null
   private ticker: (() => void) | null = null
   private ending = false
+  private readonly pendingClient: VoiceCallPendingClient
 
-  constructor(private readonly deps: VoiceCallClientDeps) {}
+  constructor(private readonly deps: VoiceCallClientDeps) {
+    this.pendingClient = new VoiceCallPendingClient({
+      getState: () => this.state,
+      setState: (patch) => this.setState(patch),
+      currentRtc: () => this.rtc,
+      rpc: deps.rpc
+    })
+  }
 
   getState = (): VoiceCallUiState => this.state
 
@@ -48,7 +49,7 @@ export class VoiceCallClient {
   }
 
   async startCall(bot: { id: string; name: string }): Promise<void> {
-    if (BUSY_STATUSES.has(this.state.status)) {
+    if (BUSY_VOICE_CALL_UI_STATUSES.has(this.state.status)) {
       return
     }
     this.cleanupLocal()
@@ -107,6 +108,7 @@ export class VoiceCallClient {
         return
       }
       this.setState({ status: 'active' })
+      this.pendingClient.sendReadback()
       await this.enqueueEvent({
         kind: 'state',
         state: 'active',
@@ -137,11 +139,15 @@ export class VoiceCallClient {
   }
 
   reset(): void {
-    if (BUSY_STATUSES.has(this.state.status)) {
+    if (BUSY_VOICE_CALL_UI_STATUSES.has(this.state.status)) {
       return
     }
     this.cleanupLocal()
     this.setState({ ...INITIAL_VOICE_CALL_UI_STATE })
+  }
+
+  decidePendingAction(decision: 'approved' | 'denied'): Promise<void> {
+    return this.pendingClient.decide(decision)
   }
 
   private async performHangup(
@@ -163,6 +169,7 @@ export class VoiceCallClient {
       return
     }
     this.ending = true
+    this.pendingClient.clear()
     this.setState({ status: 'ending', endReason: reason })
     const callId = this.currentCallId
     if (requestBackendEnd) {
@@ -218,6 +225,7 @@ export class VoiceCallClient {
     }
     if (state === 'active') {
       this.setState({ status: 'active' })
+      this.pendingClient.sendReadback()
       return
     }
     if (state === 'recovering' || state === 'disconnected') {
@@ -243,6 +251,8 @@ export class VoiceCallClient {
     isEnding: () => this.ending,
     currentCallId: () => this.currentCallId,
     setState: (patch) => this.setState(patch),
+    setPendingAction: (action) => this.pendingClient.setAction(action),
+    clearPendingAction: (actionId) => this.pendingClient.clear(actionId),
     cleanupLocal: () => this.cleanupLocal(),
     enqueueEvent: (event) => this.enqueueEvent(event),
     performHangup: (reason) => this.performHangup(reason, false)
@@ -285,6 +295,8 @@ export class VoiceCallClient {
   }
 
   private cleanupLocal(): void {
+    this.pendingClient.clear()
+    this.pendingClient.reset()
     this.stopTicker()
     this.unsubscribeBackend?.()
     this.unsubscribeBackend = null
