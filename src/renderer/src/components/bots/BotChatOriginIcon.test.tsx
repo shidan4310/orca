@@ -41,4 +41,13 @@ describe('BotChatOriginIcon unknown origin fallback', () => {
     const { getByTestId } = render(<LabelProbe origin={unknownOrigin} />)
     expect(getByTestId('label').textContent).toBe('Deploy thread · Side chat')
   })
+
+  it('renders voice chats with their own icon and label', () => {
+    const sideSvg = renderSlotSvg('side')
+    cleanup()
+    expect(renderSlotSvg('voice')).not.toBe(sideSvg)
+    cleanup()
+    const { getByTestId } = render(<LabelProbe origin="voice" />)
+    expect(getByTestId('label').textContent).toBe('Deploy thread · Voice call')
+  })
 })

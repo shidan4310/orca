@@ -121,14 +121,14 @@ export function finalizeCall(
   reason: VoiceCallEndReason,
   receipt?: VoiceCallReceipt
 ): VoiceCallRecord | null {
-  const existing = ctx.store.getCall(callId)
-  if (!existing) {
-    return null
-  }
   const runtime = ctx.runtimes.get(callId)
   if (runtime) {
     clearRuntimeTimers(ctx, runtime)
     ctx.runtimes.delete(callId)
+  }
+  const existing = ctx.store.getCall(callId)
+  if (!existing) {
+    return null
   }
   if (existing.endedAt !== null) {
     return existing

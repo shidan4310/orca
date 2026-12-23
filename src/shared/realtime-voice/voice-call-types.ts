@@ -238,6 +238,19 @@ export type VoiceCallResumeGrantResult = {
   apiBaseUrl: string
 }
 
+export type VoiceThreadCallRecord = {
+  call: VoiceCallRecord
+  transcript: VoiceTranscriptEvent[]
+  pendingActions: VoicePendingAction[]
+  audit: VoiceActionAuditEntry[]
+}
+
+export type VoiceThreadHistory = {
+  botId: string
+  voiceSessionId: string
+  calls: VoiceThreadCallRecord[]
+}
+
 export type VoiceCallClientEventInput = {
   callId: string
   seq: number

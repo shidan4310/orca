@@ -42,7 +42,8 @@ const ORIGINS = hostUnionArms<BotChatOrigin>({
   lark: true,
   imessage: true,
   automation: true,
-  side: true
+  side: true,
+  voice: true
 })
 
 const LIVE = hostUnionArms<BotChatTreeChat['live']>({

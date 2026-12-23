@@ -35,7 +35,7 @@ export class VoiceCallClient {
   private audio: VoiceAudioHandles | null = null
   private rtc: VoiceRtcCall | null = null
   private unsubscribeBackend: (() => void) | null = null
-  private ticker: ReturnType<typeof setInterval> | null = null
+  private ticker: (() => void) | null = null
   private ending = false
 
   constructor(private readonly deps: VoiceCallClientDeps) {}
@@ -279,7 +279,7 @@ export class VoiceCallClient {
 
   private stopTicker(): void {
     if (this.ticker !== null) {
-      stopVoiceTicker(this.deps, this.ticker)
+      stopVoiceTicker(this.ticker)
       this.ticker = null
     }
   }

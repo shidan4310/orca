@@ -25,7 +25,11 @@ import {
   listPendingActions,
   listTranscriptEvents,
   deleteCall,
-  deleteCallsForBot
+  deleteCallsForBot,
+  deleteCallsForVoiceSession,
+  getActiveCallForVoiceSession,
+  listCallsForVoiceSession,
+  updateVoiceSessionId
 } from './voice-call-store-records'
 
 export function voiceCallStoreFile(userDataPath: string): string {
@@ -105,6 +109,18 @@ export class VoiceCallStore {
       .prepare(`SELECT * FROM voice_calls WHERE ended_at IS NULL ORDER BY started_at`)
       .all()
       .flatMap((row) => callOfRow(row) ?? [])
+  }
+
+  getActiveCallForVoiceSession(voiceSessionId: string): VoiceCallRecord | null {
+    return getActiveCallForVoiceSession(this.db, voiceSessionId)
+  }
+
+  listCallsForVoiceSession(voiceSessionId: string): VoiceCallRecord[] {
+    return listCallsForVoiceSession(this.db, voiceSessionId)
+  }
+
+  updateVoiceSessionId(callId: string, voiceSessionId: string, updatedAt = Date.now()): boolean {
+    return updateVoiceSessionId(this.db, callId, voiceSessionId, updatedAt)
   }
 
   listCallsForBot(botId: string, limit = 100): VoiceCallRecord[] {
@@ -295,5 +311,9 @@ export class VoiceCallStore {
   /** Removes all voice records for a deleted bot. */
   deleteCallsForBot(botId: string): number {
     return deleteCallsForBot(this.db, botId)
+  }
+
+  deleteCallsForVoiceSession(voiceSessionId: string): number {
+    return deleteCallsForVoiceSession(this.db, voiceSessionId)
   }
 }

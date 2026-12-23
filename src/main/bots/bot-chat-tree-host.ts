@@ -1,5 +1,4 @@
 // `bots.chatTree`: a bot's chats with the workers each started, built on the bot's host from its own records.
-import type { AgentStatusIpcPayload } from '../../shared/agent-status/contracts/agent-status-ipc-payload'
 import type { handedAgentRows } from '../../shared/bots/bot-activity-handed-agents'
 import type { BotChatTreeWorker } from '../../shared/bots/bot-chat-tree'
 import {
@@ -21,6 +20,8 @@ import type { OrchestrationDb } from '../runtime/orchestration/db/orchestration-
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { BotBackgroundRuns } from './bot-background-run-records'
 import { buildBotChatBase, orderedBaseChats, readBotChatInputs } from './bot-chat-tree-base'
+import { applyVoiceChatOriginsToBuild, workerStatusEvidence } from './bot-chat-voice-origins'
+import { voiceChatOriginsForBot } from '../voice/voice-call-service-slot'
 import { workerRecordDispatchIds } from './bot-chat-dispatches'
 import { createBotChatTreeIndex, type BotChatTreeIndex } from './bot-chat-tree-index'
 import { overlayBotChats } from './bot-chat-tree-overlay'
@@ -64,6 +65,7 @@ export type BotChatTreeHost = BotActivityHost & {
   homeOfChat?: (bot: Bot, chatId: string) => BotHomeOf
   /** Whether the user deleted the chat this session was part of. */
   chatDeleted?: (sessionId: string) => boolean
+  voiceSessions?: (botId: string) => readonly { voiceSessionId: string; startedAt: number }[]
 }
 
 function handedWorker(row: ReturnType<typeof handedAgentRows>[number]): BotChatTreeWorker {
@@ -82,27 +84,6 @@ function handedWorker(row: ReturnType<typeof handedAgentRows>[number]): BotChatT
   }
 }
 
-/** The status row a worker's agent and host are read from, as a key that changes when that row does. */
-function workerStatusEvidence(
-  rows: readonly AgentStatusIpcPayload[]
-): (worker: OrchestrationSessionWorker) => string {
-  const byPane = new Map<string, AgentStatusIpcPayload>()
-  const byHandle = new Map<string, AgentStatusIpcPayload>()
-  for (const row of rows) {
-    byPane.set(row.paneKey, row)
-    if (row.terminalHandle) {
-      byHandle.set(row.terminalHandle, row)
-    }
-  }
-  const key = (row: AgentStatusIpcPayload | undefined): string =>
-    row ? `${row.agentType ?? ''}|${row.connectionId ?? ''}` : ''
-  // A worker's row is matched by its pane, else by its terminal handle.
-  return (worker) =>
-    `${key(worker.paneKey ? byPane.get(worker.paneKey) : undefined)}/${key(
-      worker.address ? byHandle.get(worker.address) : undefined
-    )}`
-}
-
 async function readBotChatBase(host: BotChatTreeHost, bot: Bot) {
   const store = await host.sessionRecords()
   const inputs = readBotChatInputs(host, bot)
@@ -115,6 +96,7 @@ async function readBotChatBase(host: BotChatTreeHost, bot: Bot) {
         inputs,
         store?.listRecords() ?? []
       )
+  applyVoiceChatOriginsToBuild(build, host.voiceSessions?.(bot.id) ?? [])
   return { store, inputs, build }
 }
 
@@ -320,6 +302,7 @@ export function runtimeBotChatTreeHost(
     homeOfChat: (bot, chatId) => botHomeOfChat(runtime, bot, chatId),
     chatDeleted: (sessionId) =>
       getStructuredAgentSessionHost()?.deps.store.deletedChats.hasSession(sessionId) ?? false,
+    voiceSessions: voiceChatOriginsForBot,
     ...botNewChatOptions(() => runtime.requireStore().getSettings())
   }
 }

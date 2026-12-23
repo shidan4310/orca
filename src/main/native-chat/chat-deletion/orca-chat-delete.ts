@@ -19,6 +19,7 @@ import { withoutBotHome } from '../../../shared/bots/bot-home-of'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { DeletedChatConversation } from './deleted-chats'
 import { getStructuredAgentSessionHost } from '../agent-session-wire/host/structured-agent-session-registry'
+import { deleteVoiceCallsForSession } from '../../voice/voice-call-service-slot'
 import { forgetHostChatFiles } from '../chat-files/chat-file-cleanup'
 import { withdrawClientAsksOf } from '../../runtime/orchestration/federation/client-asks/client-ask-queue'
 import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../shared/agent-session/identity/orca-session-address-prefix'
@@ -250,6 +251,9 @@ export async function deleteOrcaChat(
   }
   if (committed !== 'forgotten') {
     return { outcome: 'refused', reason: committed === 'worker' ? 'workers' : 'unavailable' }
+  }
+  for (const record of chat.records) {
+    await deleteVoiceCallsForSession(record.sessionId).catch(() => undefined)
   }
   for (const record of chat.records) {
     runtime.reconcileStructuredQuestionAttention(record.location, record.sessionId, null)

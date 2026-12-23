@@ -1,6 +1,6 @@
 // A bot chat's row glyphs, the same in the Activity panel and the sidebar; never the bot's picture.
 import type { ComponentType } from 'react'
-import { CalendarClock, House, MessageSquare } from 'lucide-react'
+import { CalendarClock, House, MessageSquare, PhoneCall } from 'lucide-react'
 import { GaugeMaxIcon } from '@/components/icons/GaugeMaxIcon'
 import { AgentWorkingSpinner } from '@/components/agent/status/AgentWorkingSpinner'
 import { StateIndicatorTooltip } from '@/components/agent/status/StateIndicatorTooltip'
@@ -16,7 +16,8 @@ const ORIGIN_ICONS: Record<BotChatOrigin, ComponentType<{ className?: string }>>
   home: House,
   ...CONNECTOR_SOURCE_ICONS,
   automation: CalendarClock,
-  side: MessageSquare
+  side: MessageSquare,
+  voice: PhoneCall
 }
 
 function knownOrigin(origin: BotChatOrigin): BotChatOrigin {
@@ -51,6 +52,8 @@ function useChatKindLabel({ origin, homeOf }: ChatKind): string {
       return t('bots.chats.kindAutomation', 'Automation run')
     case 'side':
       return t('bots.chats.kindSide', 'Side chat')
+    case 'voice':
+      return t('bots.chats.kindVoice', 'Voice call')
   }
 }
 

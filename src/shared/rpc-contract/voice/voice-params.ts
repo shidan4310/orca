@@ -74,6 +74,13 @@ export const VoiceCallSubscribeParams = lazyZodSchema(() =>
   })
 )
 
+export const VoiceThreadGet = lazyZodSchema(() =>
+  z.strictObject({
+    botId: requiredString('Missing bot ID'),
+    sessionId: requiredString('Missing session ID')
+  })
+)
+
 export const VoicePendingActionDecide = lazyZodSchema(() =>
   z.object({
     actionId: requiredString('Missing pending action ID'),

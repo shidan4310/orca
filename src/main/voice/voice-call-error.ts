@@ -11,6 +11,8 @@ export const VOICE_CALL_ERROR_CODES = [
   'voice_grant_failed',
   'voice_resume_grant_failed',
   'voice_session_mismatch',
+  'voice_session_failed',
+  'voice_thread_not_found',
   'voice_invalid_event'
 ] as const
 
@@ -30,6 +32,8 @@ const MESSAGES: Record<VoiceCallErrorCode, string> = {
     'Could not get a MOSS voice grant. Check the key and network, then try again.',
   voice_resume_grant_failed: 'Could not reconnect the MOSS voice session.',
   voice_session_mismatch: 'Voice session does not match the active call.',
+  voice_session_failed: 'Could not start a voice thread for this call.',
+  voice_thread_not_found: 'Voice thread not found.',
   voice_invalid_event: 'Invalid voice call event.'
 }
 

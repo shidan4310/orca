@@ -27,6 +27,32 @@ function numberChoices(choices: readonly number[], current: number): number[] {
     : [...choices, current].sort((left, right) => left - right)
 }
 
+type KeyRequestResult = { ok: true; status: MossCredentialsStatus } | { ok: false; message: string }
+
+async function setMossKey(apiKey: string): Promise<KeyRequestResult> {
+  try {
+    const status = await callRuntimeRpc<MossCredentialsStatus>(LOCAL_TARGET, 'voice.mossKey.set', {
+      apiKey
+    })
+    return { ok: true, status }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : '' }
+  }
+}
+
+async function clearMossKey(): Promise<KeyRequestResult> {
+  try {
+    const status = await callRuntimeRpc<MossCredentialsStatus>(
+      LOCAL_TARGET,
+      'voice.mossKey.clear',
+      null
+    )
+    return { ok: true, status }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : '' }
+  }
+}
+
 export function MossVoiceSettings({
   settings,
   updateSettings
@@ -68,46 +94,36 @@ export function MossVoiceSettings({
 
   const saveKey = async (): Promise<void> => {
     setPending(true)
-    try {
-      const next = await callRuntimeRpc<MossCredentialsStatus>(LOCAL_TARGET, 'voice.mossKey.set', {
-        apiKey: draft
-      })
-      setStatus(next)
-      setDialogOpen(false)
-      setDraft('')
-      toast.success(t('components.settings.voice.mossKey.saved', 'MOSS API key saved'))
-    } catch (error) {
+    const result = await setMossKey(draft)
+    setPending(false)
+    if (!result.ok) {
       toast.error(
-        error instanceof Error && error.message
-          ? error.message
-          : t('components.settings.voice.mossKey.saveFailed', 'Could not save the MOSS API key')
+        result.message ||
+          t('components.settings.voice.mossKey.saveFailed', 'Could not save the MOSS API key')
       )
-    } finally {
-      setPending(false)
+      return
     }
+    setStatus(result.status)
+    setDialogOpen(false)
+    setDraft('')
+    toast.success(t('components.settings.voice.mossKey.saved', 'MOSS API key saved'))
   }
 
   const clearKey = async (): Promise<void> => {
     setPending(true)
-    try {
-      const next = await callRuntimeRpc<MossCredentialsStatus>(
-        LOCAL_TARGET,
-        'voice.mossKey.clear',
-        null
-      )
-      setStatus(next)
-      setDialogOpen(false)
-      setDraft('')
-      toast.success(t('components.settings.voice.mossKey.cleared', 'MOSS API key cleared'))
-    } catch (error) {
+    const result = await clearMossKey()
+    setPending(false)
+    if (!result.ok) {
       toast.error(
-        error instanceof Error && error.message
-          ? error.message
-          : t('components.settings.voice.mossKey.clearFailed', 'Could not clear the MOSS API key')
+        result.message ||
+          t('components.settings.voice.mossKey.clearFailed', 'Could not clear the MOSS API key')
       )
-    } finally {
-      setPending(false)
+      return
     }
+    setStatus(result.status)
+    setDialogOpen(false)
+    setDraft('')
+    toast.success(t('components.settings.voice.mossKey.cleared', 'MOSS API key cleared'))
   }
 
   const saved = status?.apiKeyConfigured === true

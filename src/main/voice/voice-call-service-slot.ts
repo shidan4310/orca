@@ -52,3 +52,33 @@ export function resetVoiceCallServiceForTests(): void {
   slot?.store.dispose()
   slot = null
 }
+
+/** Ends any active call on the voice session and removes its voice rows. */
+export async function deleteVoiceCallsForSession(voiceSessionId: string): Promise<number> {
+  const current = slot
+  if (!current) {
+    return 0
+  }
+  return current.service.deleteVoiceThread(voiceSessionId)
+}
+
+export async function deleteVoiceCallsForBot(botId: string): Promise<number> {
+  const current = slot
+  if (!current) {
+    return 0
+  }
+  return current.service.deleteCallsForBot(botId)
+}
+
+export function voiceChatOriginsForBot(
+  botId: string
+): readonly { voiceSessionId: string; startedAt: number }[] {
+  const current = slot
+  if (!current) {
+    return []
+  }
+  return current.service
+    .listCallsForBot(botId)
+    .filter((call) => !call.voiceSessionId.startsWith('voice-call:'))
+    .map((call) => ({ voiceSessionId: call.voiceSessionId, startedAt: call.startedAt }))
+}

@@ -17,6 +17,7 @@ import { releaseDeletedBotLinks } from './bots-home-release'
 import { forgetDeletedBotTools } from './bots-tools'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
 import { stopWorkerAndHelpers } from './orchestration/worker/worker-stop'
+import { deleteVoiceCallsForBot } from '../../../voice/voice-call-service-slot'
 
 const MAX_CONCURRENT_WORKER_STOPS = 4
 
@@ -152,6 +153,7 @@ export async function deleteBotHandler(
     await composioBotsOf(runtime).forget(bot.id)
   }
   await dropUnreadBotRequests(runtime, params.botId, 'deleted')
+  await deleteVoiceCallsForBot(params.botId).catch(() => undefined)
   await cleanupDeletedBotOrchestration(runtime, params.botId, sessionIds)
   await Promise.all([cleanup, composioSetupHomes().forget(params.botId)])
   return deleted

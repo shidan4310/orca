@@ -1347,6 +1347,7 @@
     "voice.call.start",
     "voice.call.subscribe",
     "voice.mossKey.clear",
+    "voice.thread.get",
     "voice.mossKey.set",
     "voice.mossKey.status",
     "webhooks.call",

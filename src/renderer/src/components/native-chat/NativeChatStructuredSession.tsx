@@ -26,6 +26,7 @@ import {
 import { NativeChatMarkdownImageOwnerContext } from './media/images/native-chat-markdown-image-owner'
 import { useRecheckNativeChatFileLinksWhenTurnEnds } from './links/actions/use-native-chat-file-link-existence'
 import { useBotChatOwner } from '../bots/use-bot-chat-identity'
+import { useVoiceThreadHistory, VoiceThreadView } from '@/components/voice/VoiceThreadView'
 import {
   NativeChatSlackMirrorContext,
   useNativeChatSlackMirror
@@ -74,6 +75,7 @@ import {
 
 export function NativeChatStructuredSession(props: Omit<NativeChatStructuredViewProps, 'mode'>) {
   const { ownerWorktreeId, turnBot, bot: chatBot } = useBotChatOwner(props)
+  const voiceThread = useVoiceThreadHistory(chatBot?.id, props.sessionId)
   const slackMirror = useNativeChatSlackMirror(chatBot, props.sessionId, props.isVisible)
   const imageOwner = useContext(NativeChatMarkdownImageOwnerContext)
   const fileLinkContext = imageOwner?.fileLinkContext ?? null
@@ -234,6 +236,9 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     hostNotice,
     kickoffSignIn: bot.signInOwed
   })
+  if (voiceThread) {
+    return <VoiceThreadView history={voiceThread} />
+  }
   const usageProviderProps = {
     recovery: controller,
     pane: activeProps,

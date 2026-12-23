@@ -6,7 +6,7 @@ import {
 import { isBotGroupMemberSession } from './bot-group'
 
 /** What a chat row's icon shows: Home Chat, an outside thread's mark, an automation or a side chat. */
-export type BotChatOrigin = 'home' | ConnectorSource | 'automation' | 'side'
+export type BotChatOrigin = 'home' | ConnectorSource | 'automation' | 'side' | 'voice'
 
 /** Whether the chat's origin is a connector source (its icon and name come from CONNECTOR_SOURCE_*). */
 export function isConnectorChatOrigin(origin: string): origin is ConnectorSource {

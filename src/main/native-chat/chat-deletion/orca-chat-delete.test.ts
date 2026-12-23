@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { foldAgentSessionStatusEvent } from '../../../shared/agent-session/view/agent-session-status-snapshot-fold'
 import type { AgentSessionStatusEvent } from '../../../shared/agent-session/agent-session-wire'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -14,6 +14,12 @@ import {
 import { eventually } from '../agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import { appendUsageLimitedTurn } from '../agent-session-wire/host/testing/structured-agent-session-usage-limited-turn.test-fixture'
 import { deleteOrcaChat } from './orca-chat-delete'
+
+const deleteVoiceCallsForSession = vi.hoisted(() => vi.fn(async () => 1))
+vi.mock('../../voice/voice-call-service-slot', () => ({
+  deleteVoiceCallsForSession,
+  deleteVoiceCallsForBot: vi.fn(async () => 0)
+}))
 
 let rig: QueuedMessageTestRig | undefined
 afterEach(async () => {
@@ -120,4 +126,25 @@ it('drops Orca queued follow-ups before stopping the provider when deleting a ch
   expect(await deleteOrcaChat(runtime, SESSION)).toEqual({ outcome: 'deleted' })
   expect(waitingAtClose).toBe(0)
   expect(dispatch).toHaveBeenCalledTimes(1)
+})
+
+it('removes voice call records when its voice chat is deleted', async () => {
+  deleteVoiceCallsForSession.mockClear()
+  rig = await createQueuedMessageTestRig()
+  const { host } = rig
+  setStructuredAgentSessionHost(host)
+  await eventually(() =>
+    expect(host.collaboratorsForTests().sessions.get(SESSION)?.child?.phase).toBe('ready')
+  )
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: deleteOrcaChat reads only these runtime members; it finds no orchestration db.
+  const runtime = {
+    ensureStructuredAgentSessionHost: async () => {},
+    reconcileStructuredQuestionAttention: () => {},
+    bots: { list: () => [] },
+    chatTabPeople: () => [],
+    closeChatTabs: async () => ({ hostList: true }),
+    getExistingOrchestrationDb: () => null
+  } as unknown as OrcaRuntimeService
+  expect(await deleteOrcaChat(runtime, SESSION)).toEqual({ outcome: 'deleted' })
+  expect(deleteVoiceCallsForSession).toHaveBeenCalledWith(SESSION)
 })

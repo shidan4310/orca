@@ -6,7 +6,8 @@ import {
   VoiceCallResumeGrantParams,
   VoiceCallStart,
   VoiceCallSubscribeParams,
-  VoiceMossKeySet
+  VoiceMossKeySet,
+  VoiceThreadGet
 } from '../../../../../shared/rpc-contract/voice/voice-params'
 import {
   assertMossApiKeyOpensHere,
@@ -17,12 +18,18 @@ import {
 import { getVoiceCallService } from '../../../../voice/voice-call-service-slot'
 import { VoiceCallError } from '../../../../voice/voice-call-error'
 import { ownerOnly } from '../bots-caller-gates'
+import { startBotSession } from '../../../../bots/bot-chat-session'
 import type { VoiceCallServerEvent } from '../../../../../shared/realtime-voice/voice-call-types'
 
 let voiceSubscriptionSeq = 0
 
 function ownerVoiceCall(context: RpcContext): void {
   ownerOnly(context, 'Only your owner can use voice calls, in Orca.')
+}
+
+function voiceThreadTitle(now = new Date()): string {
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return `Voice call · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
 }
 
 // Presence and protection only; the key never leaves the backend or enters logs.
@@ -64,7 +71,30 @@ export const VOICE_RPC_METHODS = [
         throw new VoiceCallError('bot_not_found')
       }
       const settings = context.runtime.requireStore().getSettings()
-      return getVoiceCallService().startCall({ bot, settings: settings.realtimeVoice })
+      return getVoiceCallService().startCall({
+        bot,
+        settings: settings.realtimeVoice,
+        createVoiceSession: () =>
+          startBotSession(context.runtime, bot, {
+            background: true,
+            userConversationName: voiceThreadTitle()
+          })
+      })
+    }
+  }),
+  defineMethod({
+    name: 'voice.thread.get',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: VoiceThreadGet,
+    handler: async (params, context) => {
+      ownerVoiceCall(context)
+      context.runtime.bots.assertEnabled()
+      const bot = context.runtime.bots.list().find((entry) => entry.id === params.botId)
+      if (!bot) {
+        throw new VoiceCallError('bot_not_found')
+      }
+      return getVoiceCallService().readThread(params.botId, params.sessionId)
     }
   }),
   defineMethod({

@@ -1,11 +1,12 @@
 import type SyncDatabase from '../sqlite/sync-database'
 import type {
   VoiceActionAuditEntry,
+  VoiceCallRecord,
   VoicePendingAction,
   VoicePendingActionDecisionSource,
   VoiceTranscriptEvent
 } from '../../shared/realtime-voice/voice-call-types'
-import { auditOfRow, pendingActionOfRow, transcriptOfRow } from './voice-call-store-rows'
+import { auditOfRow, callOfRow, pendingActionOfRow, transcriptOfRow } from './voice-call-store-rows'
 
 export function appendTranscriptEvent(db: SyncDatabase, event: VoiceTranscriptEvent): boolean {
   return (
@@ -229,6 +230,66 @@ export function deleteCallsForBot(db: SyncDatabase, botId: string): number {
     ).run(botId)
     const deleted = Number(
       db.prepare('DELETE FROM voice_calls WHERE bot_id = ?').run(botId).changes
+    )
+    db.exec('COMMIT')
+    return deleted
+  } catch (error) {
+    if (db.isTransaction) {
+      db.exec('ROLLBACK')
+    }
+    throw error
+  }
+}
+
+export function getActiveCallForVoiceSession(
+  db: SyncDatabase,
+  voiceSessionId: string
+): VoiceCallRecord | null {
+  const row = db
+    .prepare('SELECT * FROM voice_calls WHERE voice_session_id = ? AND ended_at IS NULL LIMIT 1')
+    .get(voiceSessionId)
+  return row ? callOfRow(row) : null
+}
+
+export function listCallsForVoiceSession(
+  db: SyncDatabase,
+  voiceSessionId: string
+): VoiceCallRecord[] {
+  return db
+    .prepare('SELECT * FROM voice_calls WHERE voice_session_id = ? ORDER BY started_at ASC')
+    .all(voiceSessionId)
+    .flatMap((row) => callOfRow(row) ?? [])
+}
+
+export function updateVoiceSessionId(
+  db: SyncDatabase,
+  callId: string,
+  voiceSessionId: string,
+  updatedAt: number
+): boolean {
+  return (
+    db
+      .prepare(
+        'UPDATE voice_calls SET voice_session_id = ?, updated_at = ? WHERE call_id = ? AND ended_at IS NULL'
+      )
+      .run(voiceSessionId, updatedAt, callId).changes > 0
+  )
+}
+
+export function deleteCallsForVoiceSession(db: SyncDatabase, voiceSessionId: string): number {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.prepare(
+      'DELETE FROM voice_transcript_events WHERE call_id IN (SELECT call_id FROM voice_calls WHERE voice_session_id = ?)'
+    ).run(voiceSessionId)
+    db.prepare(
+      'DELETE FROM voice_pending_actions WHERE call_id IN (SELECT call_id FROM voice_calls WHERE voice_session_id = ?)'
+    ).run(voiceSessionId)
+    db.prepare(
+      'DELETE FROM voice_action_audit WHERE call_id IN (SELECT call_id FROM voice_calls WHERE voice_session_id = ?)'
+    ).run(voiceSessionId)
+    const deleted = Number(
+      db.prepare('DELETE FROM voice_calls WHERE voice_session_id = ?').run(voiceSessionId).changes
     )
     db.exec('COMMIT')
     return deleted

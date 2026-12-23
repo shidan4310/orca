@@ -27257,6 +27257,21 @@
         "botDeleted": "Call ended because the bot was deleted",
         "orphanRecovered": "Call ended by recovery",
         "userHangup": "Call ended"
+      },
+      "thread": {
+        "speakerUser": "You",
+        "speakerAssistant": "Assistant",
+        "speakerSystem": "System",
+        "speakerTool": "Tool",
+        "stateActive": "Live now",
+        "stateEnded": "Ended",
+        "title": "Voice call",
+        "callCountOne": "1 call in this thread",
+        "callCount": "{{count}} calls in this thread",
+        "empty": "No transcript was recorded for this voice call yet.",
+        "callSection": "Voice call {{time}}",
+        "cost": "≈ CNY {{cost}}",
+        "callEmpty": "No captions were captured for this call."
       }
     }
   },
@@ -34093,7 +34108,8 @@
         "everyone": "Everyone"
       },
       "kindConnector": "{{source}} chat",
-      "emptyHint": "New chats, automation runs, and their workers will appear here."
+      "emptyHint": "New chats, automation runs, and their workers will appear here.",
+      "kindVoice": "Voice call"
     },
     "cloudSignIn": {
       "automationScheduledOnly": "Runs on its schedule only: its events are paused while signed out of Orca",

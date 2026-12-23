@@ -9,6 +9,7 @@ import {
   type VoiceCallServerEvent,
   type VoiceCallStartResult,
   type VoiceCallClientEventInput,
+  type VoiceThreadHistory,
   type VoiceTranscriptEvent
 } from '../../shared/realtime-voice/voice-call-types'
 import {
@@ -21,6 +22,11 @@ import { VoiceCallError } from './voice-call-error'
 import { handleVoiceClientEvent } from './voice-call-events'
 import { requestCallEnd, scheduleCapCheck } from './voice-call-lifecycle'
 import { runtimeFor, type VoiceCallRuntimeContext } from './voice-call-runtime-state'
+import {
+  deleteVoiceBotRecords,
+  deleteVoiceThreadRecords,
+  readVoiceThread
+} from './voice-call-service-thread'
 import type { VoiceCallStore } from './voice-call-store'
 
 const DEFAULT_RENDERER_END_GRACE_MS = 10_000
@@ -103,6 +109,7 @@ export class VoiceCallService {
   async startCall(input: {
     bot: StartBot
     settings: RealtimeVoiceSettings | undefined
+    createVoiceSession?: () => Promise<string>
   }): Promise<VoiceCallStartResult> {
     if (this.platform !== 'darwin') {
       throw new VoiceCallError('voice_not_macos')
@@ -169,6 +176,21 @@ export class VoiceCallService {
         throw new VoiceCallError('voice_key_unreadable')
       }
       throw new VoiceCallError('voice_grant_failed')
+    }
+    if (input.createVoiceSession) {
+      try {
+        const sessionId = await input.createVoiceSession()
+        this.store.updateVoiceSessionId(callId, sessionId, this.runtime.now())
+      } catch {
+        this.store.finishCall(callId, {
+          endReason: 'provider_error',
+          endedAt: this.runtime.now(),
+          durationMs: 0,
+          estimatedCostCny: 0,
+          lastErrorCode: 'voice_session_failed'
+        })
+        throw new VoiceCallError('voice_session_failed')
+      }
     }
     runtimeFor(this.runtime, callId)
     scheduleCapCheck(this.runtime, callId)
@@ -239,6 +261,27 @@ export class VoiceCallService {
 
   handleEvent(input: VoiceCallClientEventInput): void {
     handleVoiceClientEvent(this.runtime, input)
+  }
+
+  readThread(botId: string, voiceSessionId: string): VoiceThreadHistory {
+    return readVoiceThread(this.store, botId, voiceSessionId)
+  }
+
+  listCallsForBot(botId: string): VoiceCallRecord[] {
+    return this.store.listCallsForBot(botId)
+  }
+
+  deleteVoiceThread(voiceSessionId: string): Promise<number> {
+    return deleteVoiceThreadRecords(
+      this.store,
+      this.runtime,
+      (input) => this.endCall(input),
+      voiceSessionId
+    )
+  }
+
+  deleteCallsForBot(botId: string): Promise<number> {
+    return deleteVoiceBotRecords(this.store, this.runtime, (input) => this.endCall(input), botId)
   }
 
   dispose(): void {
