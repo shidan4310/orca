@@ -37,7 +37,16 @@ const HISTORY: VoiceThreadHistory = {
       },
       transcript: [
         { callId: 'call-1', seq: 1, at: 1_100, speaker: 'user', text: 'hello there', final: true },
-        { callId: 'call-1', seq: 2, at: 1_200, speaker: 'assistant', text: 'hi back', final: true }
+        { callId: 'call-1', seq: 2, at: 1_200, speaker: 'assistant', text: 'hi back', final: true },
+        {
+          callId: 'call-1',
+          seq: 3,
+          at: 1_300,
+          speaker: 'delegation',
+          text: 'Delegated task: inspect build',
+          final: true,
+          delegationId: 'del-1'
+        }
       ],
       pendingActions: [],
       audit: []
@@ -55,6 +64,8 @@ describe('VoiceThreadView', () => {
     const { getByText } = render(<VoiceThreadView history={HISTORY} />)
     expect(getByText('hello there')).toBeTruthy()
     expect(getByText('hi back')).toBeTruthy()
+    expect(getByText('Delegation')).toBeTruthy()
+    expect(getByText('Delegated task: inspect build')).toBeTruthy()
     expect(getByText('moss-live-1.1 · Ended')).toBeTruthy()
     expect(getByText('≈ CNY 0.54')).toBeTruthy()
     expect(getByText('1:05')).toBeTruthy()

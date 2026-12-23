@@ -10,9 +10,13 @@ import {
   type VoiceThreadHistory,
   type VoiceTranscriptEvent
 } from '../../shared/realtime-voice/voice-call-types'
+import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { MossGrantBroker } from './moss-grant-broker'
 import { MossRealtimeError } from './moss-realtime-port'
 import { VoiceActionGate } from './voice-action-gate'
+import { VoiceDelegationCoordinator } from './voice-delegation-coordinator'
+import type { VoiceDelegationDriver } from './voice-delegation-driver-types'
+import { createLazyVoiceDelegationDriver } from './voice-delegation-driver-lazy'
 import { VoiceCallError } from './voice-call-error'
 import { handleVoiceClientEvent } from './voice-call-events'
 import { requestCallEnd } from './voice-call-lifecycle'
@@ -41,10 +45,15 @@ export type VoiceCallServiceDeps = {
   rendererEndGraceMs?: number
   setTimer?: (callback: () => void, ms: number) => ReturnType<typeof setTimeout>
   clearTimer?: (handle: ReturnType<typeof setTimeout>) => void
+  delegationDriver?: VoiceDelegationDriver
+  delegationTimeoutMs?: number
+  delegationMaxQueue?: number
 }
 
 export class VoiceCallService {
   readonly actionGate: VoiceActionGate
+  private readonly delegations: VoiceDelegationCoordinator
+  private hostRuntime: OrcaRuntimeService | null = null
   private readonly store: VoiceCallStore
   private readonly broker: VoiceCallBroker
   private readonly runtime: VoiceCallRuntimeContext
@@ -68,7 +77,10 @@ export class VoiceCallService {
       rendererEndGraceMs: deps.rendererEndGraceMs ?? DEFAULT_RENDERER_END_GRACE_MS,
       runtimes: new Map(),
       emit: (callId, event) => this.emit(callId, event),
-      onCallEnded: (callId) => this.actionGate.expireForCall(callId),
+      onCallEnded: (callId) => {
+        this.actionGate.expireForCall(callId)
+        this.delegations.cancelCall(callId, 'call_ended')
+      },
       onUserTranscript: (event) => this.actionGate.handleUserTranscript(event.callId, event.text),
       setTimeout: setTimer,
       clearTimeout: clearTimer
@@ -80,6 +92,25 @@ export class VoiceCallService {
       clearTimer,
       emit: (callId, event) => this.emit(callId, event)
     })
+    this.delegations = new VoiceDelegationCoordinator({
+      store: deps.store,
+      getRuntime: () => this.hostRuntime,
+      emitAppend: (callId, event) =>
+        this.emit(callId, { type: 'delegation_append', callId, event }),
+      recordTranscript: (input) => {
+        this.store.appendDelegationTranscript(input)
+      },
+      now,
+      setTimer,
+      clearTimer,
+      driver: deps.delegationDriver ?? createLazyVoiceDelegationDriver(),
+      ...(deps.delegationTimeoutMs !== undefined ? { timeoutMs: deps.delegationTimeoutMs } : {}),
+      ...(deps.delegationMaxQueue !== undefined ? { maxQueue: deps.delegationMaxQueue } : {})
+    })
+  }
+
+  bindRuntime(runtime: OrcaRuntimeService): void {
+    this.hostRuntime = runtime
   }
 
   /** Startup recovery: active rows left by a dead host can never be resumed. */
@@ -191,6 +222,19 @@ export class VoiceCallService {
   }
 
   handleEvent(input: VoiceCallClientEventInput): void {
+    const event = input.event
+    if (event.kind === 'delegation_created') {
+      this.delegations.handleCreated(input.callId, event.delegation)
+      return
+    }
+    if (event.kind === 'delegation_cancelled') {
+      this.delegations.handleCancelled(input.callId, event.cancellation)
+      return
+    }
+    if (event.kind === 'delegation_ack') {
+      this.delegations.handleAck(input.callId, event.ack)
+      return
+    }
     handleVoiceClientEvent(this.runtime, input)
   }
 
@@ -209,6 +253,7 @@ export class VoiceCallService {
   async deleteVoiceThread(voiceSessionId: string): Promise<number> {
     for (const call of this.store.listCallsForVoiceSession(voiceSessionId)) {
       this.actionGate.expireForCall(call.callId)
+      this.delegations.cancelCall(call.callId, 'call_deleted')
     }
     return deleteVoiceThreadRecords(
       this.store,
@@ -221,11 +266,13 @@ export class VoiceCallService {
   async deleteCallsForBot(botId: string): Promise<number> {
     for (const call of this.store.listCallsForBot(botId, 100_000)) {
       this.actionGate.expireForCall(call.callId)
+      this.delegations.cancelCall(call.callId, 'bot_deleted')
     }
     return deleteVoiceBotRecords(this.store, this.runtime, (input) => this.endCall(input), botId)
   }
 
   dispose(): void {
+    this.delegations.dispose()
     this.actionGate.dispose()
     for (const runtime of this.runtime.runtimes.values()) {
       if (runtime.capTimer) {

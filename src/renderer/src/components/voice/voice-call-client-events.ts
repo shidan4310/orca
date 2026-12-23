@@ -6,6 +6,7 @@ import type {
   VoiceCallServerEvent,
   VoicePendingAction
 } from '../../../../shared/realtime-voice/voice-call-types'
+import type { VoiceDelegationAppendEvent } from '../../../../shared/realtime-voice/voice-delegation-protocol'
 import { mapSdkCallEventToClientEvent } from './voice-sdk-events'
 import type { VoiceCallUiState } from './voice-call-types'
 
@@ -20,12 +21,17 @@ export type VoiceCallClientEventHost = {
   setState(patch: Partial<VoiceCallUiState>): void
   setPendingAction(action: VoicePendingAction): void
   clearPendingAction(actionId?: string): void
+  handleSdkDelegationEvent(raw: CallEvent): boolean
+  handleBackendDelegationAppend(event: VoiceDelegationAppendEvent): void
   cleanupLocal(): void
   enqueueEvent(event: VoiceCallClientEvent): Promise<void>
   performHangup(reason: VoiceCallEndReason): Promise<void>
 }
 
 export function handleSdkCallEvent(host: VoiceCallClientEventHost, raw: CallEvent): void {
+  if (host.handleSdkDelegationEvent(raw)) {
+    return
+  }
   const event = mapSdkCallEventToClientEvent(raw)
   if (!event) {
     return
@@ -59,6 +65,10 @@ export function handleBackendVoiceCallFrame(host: VoiceCallClientEventHost, raw:
   }
   if (event.type === 'call') {
     onCallSnapshot(host, event.call)
+    return
+  }
+  if (event.type === 'delegation_append') {
+    host.handleBackendDelegationAppend(event.event)
     return
   }
   if (event.type === 'pending_action') {

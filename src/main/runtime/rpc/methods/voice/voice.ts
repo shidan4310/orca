@@ -77,7 +77,9 @@ export const VOICE_RPC_METHODS = [
         throw new VoiceCallError('bot_not_found')
       }
       const settings = context.runtime.requireStore().getSettings()
-      return getVoiceCallService().startCall({
+      const service = getVoiceCallService()
+      service.bindRuntime(context.runtime)
+      return service.startCall({
         bot,
         settings: settings.realtimeVoice,
         createVoiceSession: () =>
@@ -125,7 +127,9 @@ export const VOICE_RPC_METHODS = [
     params: VoiceCallEventParams,
     handler: async (params, context) => {
       ownerVoiceCall(context)
-      getVoiceCallService().handleEvent({
+      const service = getVoiceCallService()
+      service.bindRuntime(context.runtime)
+      service.handleEvent({
         callId: params.callId,
         seq: params.seq,
         ...(params.at !== undefined ? { at: params.at } : {}),

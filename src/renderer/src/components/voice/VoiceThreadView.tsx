@@ -66,6 +66,8 @@ function speakerLabel(
       return t('components.voice.thread.speakerSystem', 'System')
     case 'tool':
       return t('components.voice.thread.speakerTool', 'Tool')
+    case 'delegation':
+      return t('components.voice.thread.speakerDelegation', 'Delegation')
   }
 }
 

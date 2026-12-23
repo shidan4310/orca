@@ -3,6 +3,7 @@ import { useAppStore } from '@/store'
 import { openMicrophoneCaptureStream } from '@/components/dictation/microphone-devices'
 import { mapSdkReceipt } from './voice-sdk-events'
 import type { VoiceMossGrant } from '../../../../shared/realtime-voice/voice-call-types'
+import { VOICE_DELEGATION_FOREGROUND_INSTRUCTIONS } from '../../../../shared/realtime-voice/voice-delegation-protocol'
 import type {
   VoiceAudioHandles,
   VoiceCallClientDeps,
@@ -91,7 +92,8 @@ export async function connectVoiceRtcCall(input: {
       audioContext: input.audioContext,
       outputMuted: input.outputMuted,
       memory_scope: 'session',
-      delegation: 'none',
+      delegation: 'client',
+      session: { instructions: VOICE_DELEGATION_FOREGROUND_INSTRUCTIONS },
       getResumeGrant: async ({ sessionId, controlCredential }) => {
         const grant = await input.handlers.getResumeGrant({ sessionId, controlCredential })
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the backend returns a validated MOSS grant payload.

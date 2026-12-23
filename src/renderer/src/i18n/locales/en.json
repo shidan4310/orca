@@ -27271,7 +27271,8 @@
         "empty": "No transcript was recorded for this voice call yet.",
         "callSection": "Voice call {{time}}",
         "cost": "≈ CNY {{cost}}",
-        "callEmpty": "No captions were captured for this call."
+        "callEmpty": "No captions were captured for this call.",
+        "speakerDelegation": "Delegation"
       },
       "pending": {
         "riskDestructive": "Destructive",

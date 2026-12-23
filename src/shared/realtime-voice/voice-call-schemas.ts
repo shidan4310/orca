@@ -11,6 +11,7 @@ import {
   VOICE_PENDING_ACTION_STATUSES,
   VOICE_TRANSCRIPT_SPEAKERS
 } from './voice-call-types'
+import { VOICE_DELEGATION_ACK_ACTIONS } from './voice-delegation-protocol'
 
 const NonEmptyText = lazyZodSchema(() => z.string().min(1).max(512))
 const Timestamp = lazyZodSchema(() => z.number().int().nonnegative())
@@ -115,6 +116,42 @@ export const VoiceCallClientEventSchema = lazyZodSchema(() =>
       code: z.string().min(1).max(128),
       message: z.string().max(500).optional(),
       retryable: z.boolean().optional()
+    }),
+    z.object({
+      kind: z.literal('delegation_created'),
+      delegation: z.object({
+        delegationId: z.string().min(1).max(256),
+        objective: z.string().min(1).max(2000),
+        purpose: z.enum(['task', 'reasoning']),
+        context: z
+          .array(
+            z.object({
+              role: z.string().min(1).max(64),
+              content: z.string().max(600)
+            })
+          )
+          .max(6),
+        eventId: z.string().max(512).optional(),
+        timeoutMs: z.number().int().min(0).max(2_147_483_647).optional(),
+        ownerTurnId: z.string().max(256).optional(),
+        offsetMs: z.number().finite().min(0).optional()
+      })
+    }),
+    z.object({
+      kind: z.literal('delegation_cancelled'),
+      cancellation: z.object({
+        delegationId: z.string().min(1).max(256),
+        reason: z.string().max(512).optional(),
+        eventId: z.string().max(512).optional()
+      })
+    }),
+    z.object({
+      kind: z.literal('delegation_ack'),
+      ack: z.object({
+        action: z.enum(VOICE_DELEGATION_ACK_ACTIONS),
+        clientEventId: z.string().min(1).max(512),
+        delegationId: z.string().max(256).optional()
+      })
     }),
     z.object({
       kind: z.literal('closed'),

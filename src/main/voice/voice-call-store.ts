@@ -36,6 +36,7 @@ import {
   listOpenPendingActions,
   listPendingActions
 } from './voice-call-store-pending-records'
+import { appendDelegationTranscript } from './voice-call-store-delegation-records'
 import { recoverOrphanedCalls } from './voice-call-store-recovery'
 
 export function voiceCallStoreFile(userDataPath: string): string {
@@ -235,6 +236,15 @@ export class VoiceCallStore {
 
   appendTranscriptEvent(event: VoiceTranscriptEvent): boolean {
     return appendTranscriptEvent(this.db, event)
+  }
+
+  appendDelegationTranscript(input: {
+    callId: string
+    delegationId: string
+    text: string
+    at: number
+  }): VoiceTranscriptEvent | null {
+    return appendDelegationTranscript(this.db, input)
   }
 
   listTranscriptEvents(

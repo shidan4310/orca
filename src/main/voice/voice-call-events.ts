@@ -30,6 +30,10 @@ export function handleVoiceClientEvent(
   const runtime = runtimeFor(ctx, call.callId)
   const event = input.event
   switch (event.kind) {
+    case 'delegation_created':
+    case 'delegation_cancelled':
+    case 'delegation_ack':
+      return
     case 'state':
       handleStateEvent(ctx, call, runtime, event)
       return

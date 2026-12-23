@@ -51,5 +51,6 @@
   "src/main/voice/voice-call-store-rows.ts": "Voice call SQLite schema and row mapping used only by the backend voice store.",
   "src/main/voice/voice-call-store-records.ts": "Voice call SQLite record queries used only by the backend voice store.",
   "src/main/voice/voice-call-store-pending-records.ts": "Voice call SQLite pending-action and audit queries; runs in the backend runtime utility process, never on Electron main.",
+  "src/main/voice/voice-call-store-delegation-records.ts": "Voice call SQLite delegation transcript rows; runs in the backend runtime utility process, never on Electron main.",
   "src/main/voice/voice-call-store-recovery.ts": "Voice call SQLite orphan-call recovery; runs in the backend runtime utility process, never on Electron main."
 }

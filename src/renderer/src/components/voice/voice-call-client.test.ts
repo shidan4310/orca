@@ -7,6 +7,7 @@ import type {
   VoiceMossGrant,
   VoicePendingAction
 } from '../../../../shared/realtime-voice/voice-call-types'
+import { buildVoiceDelegationAppendEvent } from '../../../../shared/realtime-voice/voice-delegation-protocol'
 import { VoiceCallClient } from './voice-call-client'
 import type {
   VoiceAudioHandles,
@@ -536,5 +537,79 @@ describe('VoiceCallClient pending actions', () => {
     await harness.client.decidePendingAction('denied')
     expect(harness.rpc.decidePendingAction).not.toHaveBeenCalled()
     expect(harness.client.getState().pendingAction).toEqual(pending)
+  })
+})
+
+describe('VoiceCallClient delegation bridge', () => {
+  it('forwards SDK delegation frames to the backend and backend appends to MOSS', async () => {
+    const harness = makeHarness()
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    const created = {
+      kind: 'event',
+      action: 'session.delegation.created',
+      data: {
+        delegation: { id: 'del-1', target: 'client' },
+        objective: 'Inspect build',
+        purpose: 'task',
+        context: []
+      }
+    }
+    harness.handlers().onEvent(created)
+    harness.handlers().onEvent(created)
+    await flushAsync()
+    expect(harness.sent.filter((entry) => entry.event.kind === 'delegation_created')).toEqual([
+      {
+        callId: 'call-1',
+        seq: 1,
+        event: {
+          kind: 'delegation_created',
+          delegation: {
+            delegationId: 'del-1',
+            objective: 'Inspect build',
+            purpose: 'task',
+            context: []
+          }
+        }
+      }
+    ])
+    const append = buildVoiceDelegationAppendEvent({
+      delegationId: 'del-1',
+      kind: 'commentary',
+      status: 'completed',
+      content: 'Build is green'
+    })!
+    harness.backendEvent({ type: 'delegation_append', callId: 'call-1', event: append })
+    harness.backendEvent({ type: 'delegation_append', callId: 'call-1', event: append })
+    expect(harness.rtc.sendEvent).toHaveBeenCalledTimes(1)
+    expect(harness.rtc.sendEvent).toHaveBeenCalledWith(append)
+    harness.handlers().onEvent({
+      kind: 'event',
+      action: 'session.commentary.appended',
+      data: { client_event_id: append.event_id, delegation_id: 'del-1' }
+    })
+    await flushAsync()
+    expect(harness.sent.at(-1)).toEqual({
+      callId: 'call-1',
+      seq: 2,
+      event: {
+        kind: 'delegation_ack',
+        ack: {
+          action: 'session.commentary.appended',
+          clientEventId: append.event_id,
+          delegationId: 'del-1'
+        }
+      }
+    })
+    harness.handlers().onEvent({
+      kind: 'event',
+      action: 'session.delegation.cancelled',
+      data: { delegation_id: 'del-1' }
+    })
+    await flushAsync()
+    expect(harness.sent.at(-1)?.event).toEqual({
+      kind: 'delegation_cancelled',
+      cancellation: { delegationId: 'del-1' }
+    })
   })
 })

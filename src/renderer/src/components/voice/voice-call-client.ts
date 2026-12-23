@@ -7,9 +7,11 @@ import {
   handleSdkCallEvent,
   type VoiceCallClientEventHost
 } from './voice-call-client-events'
-import { elapsedCostPatch, startVoiceTicker, stopVoiceTicker } from './voice-call-client-lifecycle'
-import { isRecordValue, voiceErrorCodeOf, voiceErrorMessageOf } from './voice-call-client-errors'
+import { VoiceCallTicker } from './voice-call-client-lifecycle'
+import { isRecordValue, voiceErrorMessageOf } from './voice-call-client-errors'
+import { failVoiceCallStart } from './voice-call-start-failure'
 import { VoiceCallPendingClient } from './voice-call-pending-client'
+import { VoiceDelegationClientBridge } from './voice-delegation-client'
 import {
   BUSY_VOICE_CALL_UI_STATUSES,
   INITIAL_VOICE_CALL_UI_STATE,
@@ -28,9 +30,10 @@ export class VoiceCallClient {
   private audio: VoiceAudioHandles | null = null
   private rtc: VoiceRtcCall | null = null
   private unsubscribeBackend: (() => void) | null = null
-  private ticker: (() => void) | null = null
+  private readonly ticker: VoiceCallTicker
   private ending = false
   private readonly pendingClient: VoiceCallPendingClient
+  private readonly delegation: VoiceDelegationClientBridge
 
   constructor(private readonly deps: VoiceCallClientDeps) {
     this.pendingClient = new VoiceCallPendingClient({
@@ -39,6 +42,21 @@ export class VoiceCallClient {
       currentRtc: () => this.rtc,
       rpc: deps.rpc
     })
+    this.delegation = new VoiceDelegationClientBridge({
+      sendToBackend: (event) => {
+        void this.enqueueEvent(event)
+      },
+      getRtc: () => this.rtc,
+      isCallOpen: () => {
+        const status = this.state.status
+        return status !== 'ending' && status !== 'ended' && status !== 'error' && status !== 'idle'
+      }
+    })
+    this.ticker = new VoiceCallTicker(
+      this.deps,
+      () => this.state,
+      (patch) => this.setState(patch)
+    )
   }
 
   getState = (): VoiceCallUiState => this.state
@@ -76,7 +94,7 @@ export class VoiceCallClient {
         (event) => handleBackendVoiceCallFrame(this.eventHost, event),
         (error) => this.recordError(error, 'voice_backend_error')
       )
-      this.startTicker()
+      this.ticker.start()
       const audio = await this.deps.openAudio()
       if (this.state.status !== 'connecting') {
         audio.close()
@@ -109,6 +127,7 @@ export class VoiceCallClient {
       }
       this.setState({ status: 'active' })
       this.pendingClient.sendReadback()
+      this.delegation.flush()
       await this.enqueueEvent({
         kind: 'state',
         state: 'active',
@@ -170,6 +189,7 @@ export class VoiceCallClient {
     }
     this.ending = true
     this.pendingClient.clear()
+    this.delegation.reset()
     this.setState({ status: 'ending', endReason: reason })
     const callId = this.currentCallId
     if (requestBackendEnd) {
@@ -196,23 +216,14 @@ export class VoiceCallClient {
     this.setState({ status: 'ended', endReason: reason, warning: null })
   }
 
-  private async failStart(error: unknown): Promise<void> {
-    if (this.currentCallId) {
-      try {
-        await this.deps.rpc.end(this.currentCallId, 'provider_error')
-      } catch {
-        // Sending closed below still settles the record.
-      }
-      await this.enqueueEvent({ kind: 'closed', reason: 'provider_error' })
-    }
-    this.cleanupLocal()
-    this.setState({
-      status: 'error',
-      call: null,
-      startedAt: null,
-      warning: null,
-      errorCode: voiceErrorCodeOf(error),
-      errorMessage: voiceErrorMessageOf(error)
+  private failStart(error: unknown): Promise<void> {
+    return failVoiceCallStart({
+      currentCallId: this.currentCallId,
+      rpc: this.deps.rpc,
+      enqueueEvent: (event) => this.enqueueEvent(event),
+      cleanupLocal: () => this.cleanupLocal(),
+      setState: (patch) => this.setState(patch),
+      error
     })
   }
 
@@ -226,6 +237,7 @@ export class VoiceCallClient {
     if (state === 'active') {
       this.setState({ status: 'active' })
       this.pendingClient.sendReadback()
+      this.delegation.flush()
       return
     }
     if (state === 'recovering' || state === 'disconnected') {
@@ -253,6 +265,8 @@ export class VoiceCallClient {
     setState: (patch) => this.setState(patch),
     setPendingAction: (action) => this.pendingClient.setAction(action),
     clearPendingAction: (actionId) => this.pendingClient.clear(actionId),
+    handleSdkDelegationEvent: (raw) => this.delegation.handleSdkEvent(raw),
+    handleBackendDelegationAppend: (event) => this.delegation.handleBackendAppend(event),
     cleanupLocal: () => this.cleanupLocal(),
     enqueueEvent: (event) => this.enqueueEvent(event),
     performHangup: (reason) => this.performHangup(reason, false)
@@ -277,27 +291,11 @@ export class VoiceCallClient {
     return this.sendChain
   }
 
-  private startTicker(): void {
-    this.stopTicker()
-    this.ticker = startVoiceTicker(this.deps, () => {
-      const patch = elapsedCostPatch(this.state, this.now())
-      if (patch) {
-        this.setState(patch)
-      }
-    })
-  }
-
-  private stopTicker(): void {
-    if (this.ticker !== null) {
-      stopVoiceTicker(this.ticker)
-      this.ticker = null
-    }
-  }
-
   private cleanupLocal(): void {
     this.pendingClient.clear()
     this.pendingClient.reset()
-    this.stopTicker()
+    this.delegation.reset()
+    this.ticker.stop()
     this.unsubscribeBackend?.()
     this.unsubscribeBackend = null
     this.audio?.close()
