@@ -22,11 +22,15 @@ export function useVoiceCallState(): VoiceCallUiState {
 export function useVoiceCallClient(): VoiceCallClient {
   const client = getVoiceCallClient()
   useEffect(() => {
-    const onPageHide = (): void => {
+    const onWindowLeaving = (): void => {
       void client.hangup('app_quit')
     }
-    window.addEventListener('pagehide', onPageHide)
-    return () => window.removeEventListener('pagehide', onPageHide)
+    window.addEventListener('pagehide', onWindowLeaving)
+    window.addEventListener('beforeunload', onWindowLeaving)
+    return () => {
+      window.removeEventListener('pagehide', onWindowLeaving)
+      window.removeEventListener('beforeunload', onWindowLeaving)
+    }
   }, [client])
   return client
 }

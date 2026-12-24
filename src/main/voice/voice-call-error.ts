@@ -1,3 +1,5 @@
+import type { VoiceResumeGrantErrorData } from '../../shared/realtime-voice/voice-call-types'
+
 export const VOICE_CALL_ERROR_CODES = [
   'voice_not_macos',
   'voice_disabled',
@@ -23,7 +25,8 @@ export const VOICE_CALL_ERROR_CODES = [
   'voice_action_not_pending',
   'voice_prompt_not_pending',
   'voice_prompt_stale',
-  'voice_prompt_failed'
+  'voice_prompt_failed',
+  'voice_start_cancelled'
 ] as const
 
 export type VoiceCallErrorCode = (typeof VOICE_CALL_ERROR_CODES)[number]
@@ -54,16 +57,21 @@ const MESSAGES: Record<VoiceCallErrorCode, string> = {
   voice_action_not_pending: 'Pending voice action is no longer waiting.',
   voice_prompt_not_pending: 'This prompt is no longer waiting for an answer.',
   voice_prompt_stale: 'This prompt changed. Review the latest request before answering.',
-  voice_prompt_failed: 'Could not send your answer. Please try again.'
+  voice_prompt_failed: 'Could not send your answer. Please try again.',
+  voice_start_cancelled: 'Voice call start was canceled.'
 }
 
 export class VoiceCallError extends Error {
   readonly code: VoiceCallErrorCode
+  readonly data?: VoiceResumeGrantErrorData
 
-  constructor(code: VoiceCallErrorCode, message?: string) {
+  constructor(code: VoiceCallErrorCode, message?: string, data?: VoiceResumeGrantErrorData) {
     super(message ?? MESSAGES[code])
     this.name = 'VoiceCallError'
     this.code = code
+    if (data !== undefined) {
+      this.data = data
+    }
   }
 }
 

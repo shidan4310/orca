@@ -96,6 +96,9 @@ export async function connectVoiceRtcCall(input: {
       session: { instructions: VOICE_DELEGATION_FOREGROUND_INSTRUCTIONS },
       getResumeGrant: async ({ sessionId, controlCredential }) => {
         const grant = await input.handlers.getResumeGrant({ sessionId, controlCredential })
+        if (grant instanceof Response) {
+          return grant
+        }
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the backend returns a validated MOSS grant payload.
         return grant as unknown as Grant
       },

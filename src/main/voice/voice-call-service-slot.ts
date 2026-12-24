@@ -52,6 +52,20 @@ export function getVoiceActionGate(): VoiceActionGate | null {
   return slot?.service.actionGate ?? null
 }
 
+/** Finalize active voice calls and release timers/watchers when the app or backend host quits. */
+export function shutdownVoiceCallService(
+  reason: Parameters<VoiceCallService['shutdown']>[0] = 'app_quit'
+): void {
+  const current = slot
+  if (!current) {
+    return
+  }
+  slot = null
+  current.service.shutdown(reason)
+  current.service.dispose()
+  current.store.dispose()
+}
+
 export function resetVoiceCallServiceForTests(): void {
   slot?.service.dispose()
   slot?.store.dispose()

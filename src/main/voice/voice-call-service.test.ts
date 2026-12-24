@@ -127,7 +127,7 @@ describe('VoiceCallService', () => {
       botId: 'bot-1',
       state: 'starting',
       model: 'moss-live-1.1',
-      caps: { maxDurationMinutes: 30, maxCostCny: 9, cnyPerMinute: 0.5 }
+      caps: { maxDurationMinutes: 30, maxCostCny: 9, cnyPerMinute: 0.25 }
     })
     expect(first.botName).toBe('Atlas')
     expect(first.apiBaseUrl).toBe('https://api.mosi.cn')
@@ -253,7 +253,7 @@ describe('VoiceCallService', () => {
     service.handleEvent({
       callId,
       seq: 0,
-      event: { kind: 'usage', audioDurationMs: 10 * 60_000, mossSessionId: 'moss-1' }
+      event: { kind: 'usage', audioDurationMs: 20 * 60_000, mossSessionId: 'moss-1' }
     })
     expect(
       events.some((event) => event.type === 'end_requested' && event.reason === 'cost_cap')
@@ -335,6 +335,82 @@ describe('VoiceCallService', () => {
       }),
       'voice_call_not_found'
     )
+    service.dispose()
+    store.dispose()
+  })
+
+  it('uses the default 15-minute duration cap before the default CNY 5 cost cap', async () => {
+    const { service, store, advance } = makeService()
+    const started = await service.startCall({
+      bot: BOT,
+      settings: DEFAULT_REALTIME_VOICE_SETTINGS
+    })
+    const callId = started.call.callId
+    const events: VoiceCallServerEvent[] = []
+    service.subscribe(callId, (event) => events.push(event))
+    advance(14 * 60_000 + 59_000)
+    expect(
+      events.some((event) => event.type === 'end_requested' && event.reason === 'cost_cap')
+    ).toBe(false)
+    expect(service.getCall(callId)?.state).toBe('starting')
+    advance(1_000)
+    expect(events).toContainEqual({
+      type: 'end_requested',
+      callId,
+      reason: 'duration_cap'
+    })
+    expect(
+      events.some((event) => event.type === 'end_requested' && event.reason === 'cost_cap')
+    ).toBe(false)
+    service.dispose()
+    store.dispose()
+  })
+
+  it('exposes safe retryable and terminal metadata for resume grant failures', async () => {
+    const { service, store, port } = makeService()
+    const started = await service.startCall({ bot: BOT, settings: DEFAULT_REALTIME_VOICE_SETTINGS })
+    const callId = started.call.callId
+    const controlCredential = 'rtc_control_secret'
+    port.failNext(
+      new MossRealtimeError('rtc_grant_rate_limited', `limited ${controlCredential}`, {
+        status: 429,
+        retryable: true,
+        retryAfterMs: 5000
+      })
+    )
+    const retryable = await service
+      .createResumeGrant({ callId, sessionId: 'moss-session-1', controlCredential })
+      .catch((caught: unknown) => caught)
+    expect(retryable).toMatchObject({
+      code: 'voice_resume_grant_failed',
+      data: {
+        retryable: true,
+        status: 429,
+        retryAfterMs: 5000,
+        providerCode: 'rtc_grant_rate_limited'
+      }
+    })
+    expect(JSON.stringify(retryable)).not.toContain(controlCredential)
+    expect(JSON.stringify(retryable)).not.toContain('saved-moss-key')
+
+    port.failNext(
+      new MossRealtimeError('permission_revoked', 'revoked', {
+        status: 403,
+        retryable: false
+      })
+    )
+    const terminal = await service
+      .createResumeGrant({ callId, sessionId: 'moss-session-1', controlCredential })
+      .catch((caught: unknown) => caught)
+    expect(terminal).toMatchObject({
+      code: 'voice_resume_grant_failed',
+      data: {
+        retryable: false,
+        status: 403,
+        retryAfterMs: null,
+        providerCode: 'permission_revoked'
+      }
+    })
     service.dispose()
     store.dispose()
   })

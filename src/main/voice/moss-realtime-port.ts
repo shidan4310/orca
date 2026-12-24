@@ -22,7 +22,7 @@ export type MossSessionGrantResult = {
   expiresAt: number | null
 }
 
-export type MossPortCreateGrantInput = MossGrantRequest & { apiKey: string }
+export type MossPortCreateGrantInput = MossGrantRequest & { apiKey: string; signal?: AbortSignal }
 
 export type MossPortResumeGrantInput = {
   apiKey: string

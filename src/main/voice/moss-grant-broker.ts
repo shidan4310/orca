@@ -35,6 +35,7 @@ export class MossGrantBroker {
     voiceSessionId: string
     model?: string
     userId?: string
+    signal?: AbortSignal
   }): Promise<MossSessionGrantResult> {
     const resolved = await this.requireApiKey()
     const model = defaultMossModel(input.model)
@@ -44,7 +45,8 @@ export class MossGrantBroker {
         botId: input.botId,
         voiceSessionId: input.voiceSessionId,
         model,
-        userId: input.userId
+        userId: input.userId,
+        ...(input.signal ? { signal: input.signal } : {})
       })
       return { ...result, model }
     } catch (error) {

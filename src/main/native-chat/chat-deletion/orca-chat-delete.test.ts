@@ -148,3 +148,25 @@ it('removes voice call records when its voice chat is deleted', async () => {
   expect(await deleteOrcaChat(runtime, SESSION)).toEqual({ outcome: 'deleted' })
   expect(deleteVoiceCallsForSession).toHaveBeenCalledWith(SESSION)
 })
+
+it('can discard an orphan voice session without deleting its voice call records', async () => {
+  deleteVoiceCallsForSession.mockClear()
+  rig = await createQueuedMessageTestRig()
+  setStructuredAgentSessionHost(rig.host)
+  await eventually(() =>
+    expect(rig!.host.collaboratorsForTests().sessions.get(SESSION)?.child?.phase).toBe('ready')
+  )
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: deleteOrcaChat reads only these runtime members; it finds no orchestration db.
+  const runtime = {
+    ensureStructuredAgentSessionHost: async () => {},
+    reconcileStructuredQuestionAttention: () => {},
+    bots: { list: () => [] },
+    chatTabPeople: () => [],
+    closeChatTabs: async () => ({ hostList: true }),
+    getExistingOrchestrationDb: () => null
+  } as unknown as OrcaRuntimeService
+  expect(await deleteOrcaChat(runtime, SESSION, { preserveVoiceCalls: true })).toEqual({
+    outcome: 'deleted'
+  })
+  expect(deleteVoiceCallsForSession).not.toHaveBeenCalled()
+})

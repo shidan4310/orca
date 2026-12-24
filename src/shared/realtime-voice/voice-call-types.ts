@@ -73,7 +73,7 @@ export const VOICE_PENDING_ACTION_TTL_MS = 60_000
 export type VoiceCallCapSnapshot = {
   maxDurationMinutes: number
   maxCostCny: number
-  /** Conservative estimate used until MOSS usage pricing is verified. */
+  /** Estimated voice-only rate (¥0.25/min documented for MOSS-Live-1.1 active audio; reconciled by receipts where available). */
   cnyPerMinute: number
 }
 
@@ -278,6 +278,14 @@ export type VoiceCallResumeGrantResult = {
   model: string
   expiresAt: number | null
   apiBaseUrl: string
+}
+
+/** Safe error metadata for a failed resume grant; never contains keys or control credentials. */
+export type VoiceResumeGrantErrorData = {
+  retryable: boolean
+  status: number | null
+  retryAfterMs: number | null
+  providerCode: string | null
 }
 
 export type VoiceThreadCallRecord = {

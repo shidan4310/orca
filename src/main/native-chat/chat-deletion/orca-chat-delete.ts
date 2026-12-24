@@ -216,7 +216,8 @@ async function forgetDeletedHome(
 /** Deletes the chat `sessionId` belongs to, stopping it first when it runs. */
 export async function deleteOrcaChat(
   runtime: OrcaRuntimeService,
-  sessionId: string
+  sessionId: string,
+  options: { preserveVoiceCalls?: boolean } = {}
 ): Promise<OrcaChatDeleteResult> {
   await runtime.ensureStructuredAgentSessionHost()
   const host = getStructuredAgentSessionHost()
@@ -252,8 +253,10 @@ export async function deleteOrcaChat(
   if (committed !== 'forgotten') {
     return { outcome: 'refused', reason: committed === 'worker' ? 'workers' : 'unavailable' }
   }
-  for (const record of chat.records) {
-    await deleteVoiceCallsForSession(record.sessionId).catch(() => undefined)
+  if (!options.preserveVoiceCalls) {
+    for (const record of chat.records) {
+      await deleteVoiceCallsForSession(record.sessionId).catch(() => undefined)
+    }
   }
   for (const record of chat.records) {
     runtime.reconcileStructuredQuestionAttention(record.location, record.sessionId, null)

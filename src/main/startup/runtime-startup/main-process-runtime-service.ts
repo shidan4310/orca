@@ -196,6 +196,11 @@ export function initializeMainProcessRuntime(
     detachRemoteLayouts()
     runtime.remoteServerLayouts.dispose()
   })
+  deps.registerCleanup(() => {
+    void import('../../voice/voice-call-service-slot')
+      .then(({ shutdownVoiceCallService }) => shutdownVoiceCallService('app_quit'))
+      .catch(() => undefined)
+  })
 
   attachSharedRuntimeHostPorts(runtime, {
     desktopHost: deps.desktopHost

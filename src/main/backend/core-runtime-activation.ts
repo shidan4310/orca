@@ -17,6 +17,7 @@ import {
 import type { BackendServiceCleanup } from './service-composition'
 import { closeRemoteServerUpdater } from '../runtime/hosts/management/remote-server-updater'
 import { bindOrcadStopTerminalAdmission } from '../orcad/host-lifecycle/managed-stop/orcad-stop-terminal-admission'
+import { shutdownVoiceCallService } from '../voice/voice-call-service-slot'
 import { beginOrcadIdleExit } from '../orcad/host-lifecycle/idle-exit/orcad-managed-idle-exit-host'
 import {
   orcadSchedulersKeepHostBusy,
@@ -221,6 +222,7 @@ export async function activateBackendRuntime(
     }
   })
   bindOrcadStopTerminalAdmission(runtime.terminalUpdateAdmission)
+  registerCleanup(() => shutdownVoiceCallService('app_quit'))
   profileShutdown.paneGrids = profileShutdown.paintLedger = runtime
   runtime.beginStructuredAgentSessionStartupOpen(chatJournal.maintenanceAfter, chatJournal.open)
   const relay = await attachOrcadRuntimeServices({

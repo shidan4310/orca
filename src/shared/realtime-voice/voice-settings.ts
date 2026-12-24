@@ -12,7 +12,7 @@ export type RealtimeVoiceSettings = {
   model: string
   defaultMaxDurationMinutes: number
   defaultMaxCostCny: number
-  /** Conservative estimate for the cost meter until provider pricing is verified. */
+  /** Estimated voice-only rate: MOSS-Live-1.1 active audio is documented at ¥0.25/min (5 credits/min); no video in phase 1. */
   cnyPerMinute: number
 }
 
@@ -21,7 +21,7 @@ export const DEFAULT_REALTIME_VOICE_SETTINGS: RealtimeVoiceSettings = {
   model: MOSS_REALTIME_MODEL,
   defaultMaxDurationMinutes: 15,
   defaultMaxCostCny: 5,
-  cnyPerMinute: 0.5
+  cnyPerMinute: 0.25
 }
 
 export const RealtimeVoiceSettingsSchema = lazyZodSchema(() =>

@@ -184,7 +184,8 @@ export class MossLiveAdapter implements MossRealtimePort {
     }
     const result = await this.requestJson('grants', {
       apiKey: input.apiKey,
-      body
+      body,
+      ...(input.signal ? { signal: input.signal } : {})
     })
     return { ...parseGrantPayload(result, this.now()), model }
   }
@@ -234,9 +235,11 @@ export class MossLiveAdapter implements MossRealtimePort {
 
   private async requestJson(
     path: string,
-    options: { apiKey: string; body: Record<string, unknown> }
+    options: { apiKey: string; body: Record<string, unknown>; signal?: AbortSignal }
   ): Promise<unknown> {
     const url = `${this.baseUrl}/v1/realtime/rtc/${path}`
+    const timeoutSignal = AbortSignal.timeout(this.timeoutMs)
+    const signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal
     let response: Response
     try {
       response = await this.httpTransport(url, {
@@ -247,9 +250,14 @@ export class MossLiveAdapter implements MossRealtimePort {
         },
         body: JSON.stringify(options.body),
         redirect: 'error',
-        signal: AbortSignal.timeout(this.timeoutMs)
+        signal
       })
     } catch (error) {
+      if (options.signal?.aborted) {
+        throw new MossRealtimeError('moss_request_aborted', 'MOSS API request was canceled', {
+          retryable: false
+        })
+      }
       const isTimeout = error instanceof Error && error.name === 'TimeoutError'
       throw new MossRealtimeError(
         isTimeout ? 'moss_request_timeout' : 'moss_network_error',

@@ -136,7 +136,7 @@ export type VoiceRtcHandlers = {
   getResumeGrant: (input: {
     sessionId: string
     controlCredential: string
-  }) => Promise<VoiceMossGrant>
+  }) => Promise<VoiceMossGrant | Response>
   onState: (state: 'active' | 'recovering' | 'disconnected' | 'ended', reason?: unknown) => void
   onEvent: (event: CallEvent) => void
 }

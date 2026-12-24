@@ -15,7 +15,7 @@ import {
 const CAPS: VoiceCallCapSnapshot = {
   maxDurationMinutes: 15,
   maxCostCny: 5,
-  cnyPerMinute: 0.5
+  cnyPerMinute: 0.25
 }
 
 describe('realtime voice settings', () => {
@@ -62,7 +62,7 @@ describe('realtime voice settings', () => {
     ).toEqual({
       enabled: true,
       model: 'moss-live-1.1',
-      caps: { maxDurationMinutes: 10, maxCostCny: 2.5, cnyPerMinute: 0.5 }
+      caps: { maxDurationMinutes: 10, maxCostCny: 2.5, cnyPerMinute: 0.25 }
     })
     expect(
       resolveEffectiveRealtimeVoiceConfig({
@@ -143,6 +143,44 @@ describe('realtime voice settings', () => {
         caps: CAPS
       })
     ).toMatchObject({ status: 'cap_reached', reachedCap: 'cost' })
-    expect(estimateVoiceCallCostCny(2 * 60_000, CAPS)).toBe(1)
+    expect(estimateVoiceCallCostCny(2 * 60_000, CAPS)).toBe(0.5)
+  })
+
+  it('does not hit the default CNY 5 cost cap before the default 15-minute duration cap', () => {
+    const effective = resolveEffectiveRealtimeVoiceConfig({
+      global: DEFAULT_REALTIME_VOICE_SETTINGS
+    })
+    expect(effective.caps).toEqual({
+      maxDurationMinutes: 15,
+      maxCostCny: 5,
+      cnyPerMinute: 0.25
+    })
+    const beforeLimit = evaluateVoiceCallCaps({
+      elapsedMs: 15 * 60_000 - 1_000,
+      estimatedCostCny: estimateVoiceCallCostCny(15 * 60_000 - 1_000, effective.caps),
+      caps: effective.caps
+    })
+    expect(beforeLimit).toMatchObject({
+      status: 'warning',
+      reachedCap: null,
+      warnings: ['duration']
+    })
+    expect(
+      evaluateVoiceCallCaps({
+        elapsedMs: 15 * 60_000,
+        estimatedCostCny: estimateVoiceCallCostCny(15 * 60_000, effective.caps),
+        caps: effective.caps
+      })
+    ).toMatchObject({ status: 'cap_reached', reachedCap: 'duration' })
+    expect(
+      evaluateVoiceCallCaps({
+        elapsedMs: 20 * 60_000,
+        estimatedCostCny: estimateVoiceCallCostCny(20 * 60_000, {
+          ...effective.caps,
+          maxDurationMinutes: 60
+        }),
+        caps: { ...effective.caps, maxDurationMinutes: 60 }
+      })
+    ).toMatchObject({ status: 'cap_reached', reachedCap: 'cost' })
   })
 })

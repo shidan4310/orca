@@ -274,7 +274,7 @@ export function MossVoiceSettings({
           label={t('components.settings.voice.realtimeVoice.cost', 'Cost limit')}
           description={t(
             'components.settings.voice.realtimeVoice.costDescription',
-            'Estimated per-call cap in CNY, using a conservative per-minute rate until MOSS usage pricing is verified.'
+            'Estimated per-call cap in CNY, based on an estimated ¥0.25/min voice-only rate and reconciled against MOSS usage receipts when available.'
           )}
           control={
             <Select

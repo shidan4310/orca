@@ -355,6 +355,26 @@ describe('VoiceDelegationCoordinator', () => {
     cleanup(ctx)
   })
 
+  it('cancels active delegations and clears deadlines on service shutdown', async () => {
+    const { driver, calls } = makeDriver()
+    const ctx = setup(driver, { timeoutMs: 1_000 })
+    const { callId } = await ctx.start()
+    ctx.create(callId, request())
+    await flushAsync()
+    const before = ctx.appends().length
+    ctx.service.shutdown('app_quit')
+    expect(calls[0]!.cancel).toHaveBeenCalledWith('call_ended')
+    expect(ctx.store.getCall(callId)).toMatchObject({
+      state: 'ended',
+      endReason: 'app_quit'
+    })
+    ctx.advance(1_000)
+    calls[0]!.resolve({ status: 'completed', result: 'Late result' })
+    await flushAsync()
+    expect(ctx.appends()).toHaveLength(before)
+    cleanup(ctx)
+  })
+
   it('emits failed commentary when the driver rejects before starting', async () => {
     const driver: VoiceDelegationDriver = {
       start: vi.fn(async () => {

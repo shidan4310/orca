@@ -32,7 +32,7 @@ export class FakeMossRealtimeAdapter implements MossRealtimePort {
 
   async createSessionGrant(input: MossPortCreateGrantInput): Promise<MossSessionGrantResult> {
     this.throwIfFailing()
-    const { apiKey: _apiKey, ...rest } = input
+    const { apiKey: _apiKey, signal: _signal, ...rest } = input
     this.created.push({ ...rest, hadApiKey: Boolean(_apiKey) })
     return this.makeGrant(input.model)
   }

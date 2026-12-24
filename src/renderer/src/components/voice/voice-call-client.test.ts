@@ -36,7 +36,7 @@ function makeCall(overrides: Partial<VoiceCallRecord> = {}): VoiceCallRecord {
     voiceSessionId: 'voice-call:call-1',
     mossSessionId: null,
     state: 'starting',
-    caps: { maxDurationMinutes: 15, maxCostCny: 5, cnyPerMinute: 0.5 },
+    caps: { maxDurationMinutes: 15, maxCostCny: 5, cnyPerMinute: 0.25 },
     model: 'moss-live-1.1',
     startedAt: 0,
     updatedAt: 0,
@@ -245,7 +245,7 @@ describe('VoiceCallClient', () => {
     harness.advance(1_500)
     expect(harness.client.getState()).toMatchObject({
       elapsedMs: 1_500,
-      estimatedCostCny: 0.0125
+      estimatedCostCny: 0.00625
     })
 
     harness.client.toggleMicMuted()

@@ -12,7 +12,6 @@ import {
 } from '../../shared/realtime-voice/voice-call-types'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { MossGrantBroker } from './moss-grant-broker'
-import { MossRealtimeError } from './moss-realtime-port'
 import { VoiceActionGate } from './voice-action-gate'
 import { VoiceDelegationCoordinator } from './voice-delegation-coordinator'
 import {
@@ -25,6 +24,8 @@ import { VoiceCallError } from './voice-call-error'
 import { handleVoiceClientEvent } from './voice-call-events'
 import { requestCallEnd } from './voice-call-lifecycle'
 import { clearAllRuntimeTimers, type VoiceCallRuntimeContext } from './voice-call-runtime-state'
+import { createVoiceCallResumeGrant } from './voice-call-service-resume'
+import { endVoiceCallForOwnerLoss, shutdownVoiceCalls } from './voice-call-service-owner'
 import type { VoiceProviderPrompt } from '../../shared/realtime-voice/voice-provider-prompt'
 import {
   deleteServiceVoiceBot,
@@ -33,6 +34,7 @@ import {
 } from './voice-call-service-thread'
 import { startVoiceCall, type StartVoiceCallInput } from './voice-call-service-start'
 import type { VoiceCallStore } from './voice-call-store'
+import { VoiceSessionDiscardRegistry } from './voice-session-discard-registry'
 
 const DEFAULT_RENDERER_END_GRACE_MS = 10_000
 
@@ -59,6 +61,7 @@ export class VoiceCallService {
   readonly actionGate: VoiceActionGate
   private readonly delegations: VoiceDelegationCoordinator
   private readonly prompts: VoiceProviderPromptBinding
+  private readonly startDiscards = new VoiceSessionDiscardRegistry()
   private hostRuntime: OrcaRuntimeService | null = null
   private readonly store: VoiceCallStore
   private readonly broker: VoiceCallBroker
@@ -87,6 +90,7 @@ export class VoiceCallService {
         this.actionGate.expireForCall(callId)
         this.delegations.cancelCall(callId, 'call_ended')
         this.prompts.stopCall(callId)
+        this.startDiscards.discard(callId)
       },
       onUserTranscript: (event) => this.actionGate.handleUserTranscript(event.callId, event.text),
       setTimeout: setTimer,
@@ -179,6 +183,10 @@ export class VoiceCallService {
       input
     ).then((result) => {
       this.prompts.startCall(result.call)
+      const discard = input.discardVoiceSession
+      if (discard) {
+        this.startDiscards.remember(result.call, () => discard(result.call.voiceSessionId))
+      }
       return result
     })
   }
@@ -198,45 +206,20 @@ export class VoiceCallService {
     return { ok: true, call: this.store.getCall(input.callId) }
   }
 
-  async createResumeGrant(input: {
+  createResumeGrant(input: {
     callId: string
     sessionId: string
     controlCredential: string
   }): Promise<VoiceCallResumeGrantResult> {
-    const call = this.requireActiveCall(input.callId)
-    if (call.mossSessionId !== null && call.mossSessionId !== input.sessionId) {
-      throw new VoiceCallError('voice_session_mismatch')
-    }
-    if (call.mossSessionId === null) {
-      this.store.setMossSessionId(call.callId, input.sessionId, this.runtime.now())
-    }
-    let result
-    try {
-      result = await this.broker.createResumeGrant({
-        mossSessionId: input.sessionId,
-        controlCredential: input.controlCredential
-      })
-    } catch (error) {
-      if (error instanceof MossRealtimeError && error.code === 'moss_api_key_missing') {
-        throw new VoiceCallError('voice_key_missing')
-      }
-      if (error instanceof MossRealtimeError && error.code === 'moss_api_key_unreadable') {
-        throw new VoiceCallError('voice_key_unreadable')
-      }
-      throw new VoiceCallError('voice_resume_grant_failed')
-    }
-    if (this.store.updateCallState(call.callId, 'reconnecting', this.runtime.now())) {
-      const updated = this.store.getCall(call.callId)
-      if (updated) {
-        this.emit(call.callId, { type: 'call', call: updated })
-      }
-    }
-    return {
-      grant: result.grant,
-      model: call.model,
-      expiresAt: result.expiresAt,
-      apiBaseUrl: this.apiBaseUrl
-    }
+    return createVoiceCallResumeGrant(
+      {
+        store: this.store,
+        broker: this.broker,
+        runtime: this.runtime,
+        apiBaseUrl: this.apiBaseUrl
+      },
+      input
+    )
   }
 
   handleEvent(input: VoiceCallClientEventInput): void {
@@ -254,6 +237,9 @@ export class VoiceCallService {
       return
     }
     handleVoiceClientEvent(this.runtime, input)
+    if (event.kind === 'state' && event.state === 'active') {
+      this.startDiscards.forget(input.callId)
+    }
   }
 
   readThread(botId: string, voiceSessionId: string): VoiceThreadHistory {
@@ -271,7 +257,16 @@ export class VoiceCallService {
   respondProviderPrompt = (input: RespondProviderPromptInput): Promise<{ ok: true }> =>
     this.prompts.respond(input)
 
+  endCallForOwnerLoss(callId: string): VoiceCallRecord | null {
+    return endVoiceCallForOwnerLoss({ store: this.store, runtime: this.runtime }, callId)
+  }
+
+  shutdown(reason: VoiceCallEndReason = 'app_quit'): VoiceCallRecord[] {
+    return shutdownVoiceCalls({ store: this.store, runtime: this.runtime }, reason)
+  }
+
   async deleteVoiceThread(voiceSessionId: string): Promise<number> {
+    this.startDiscards.forgetCalls(this.store.listCallsForVoiceSession(voiceSessionId))
     return deleteServiceVoiceThread(
       this.store,
       this.runtime,
@@ -282,6 +277,7 @@ export class VoiceCallService {
   }
 
   async deleteCallsForBot(botId: string): Promise<number> {
+    this.startDiscards.forgetCalls(this.store.listCallsForBot(botId, 100_000))
     return deleteServiceVoiceBot(
       this.store,
       this.runtime,
@@ -292,6 +288,12 @@ export class VoiceCallService {
   }
 
   dispose(): void {
+    try {
+      this.shutdown('app_quit')
+    } catch {
+      // Store may already be closing; resource teardown below still runs.
+    }
+    this.startDiscards.clear()
     this.prompts.dispose()
     this.delegations.dispose()
     this.actionGate.dispose()
@@ -303,17 +305,6 @@ export class VoiceCallService {
     this.actionGate.expireForCall(callId)
     this.delegations.cancelCall(callId, reason)
     this.prompts.stopCall(callId)
-  }
-
-  private requireActiveCall(callId: string): VoiceCallRecord {
-    const call = this.store.getCall(callId)
-    if (!call) {
-      throw new VoiceCallError('voice_call_not_found')
-    }
-    if (call.endedAt !== null) {
-      throw new VoiceCallError('voice_call_not_active')
-    }
-    return call
   }
 
   private emit(callId: string, event: VoiceCallServerEvent): void {

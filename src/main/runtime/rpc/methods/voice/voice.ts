@@ -26,7 +26,7 @@ import { getVoiceCallService } from '../../../../voice/voice-call-service-slot'
 import { VoiceCallError } from '../../../../voice/voice-call-error'
 import { ownerOnly } from '../bots-caller-gates'
 import { structuredCallerFor } from '../structured-sessions/creation/structured-agent-session-gate'
-import { startBotSession } from '../../../../bots/bot-chat-session'
+import { startRpcVoiceCall } from '../../../../voice/voice-call-start-request'
 import type { VoiceCallServerEvent } from '../../../../../shared/realtime-voice/voice-call-types'
 
 let voiceSubscriptionSeq = 0
@@ -81,14 +81,14 @@ export const VOICE_RPC_METHODS = [
       const settings = context.runtime.requireStore().getSettings()
       const service = getVoiceCallService()
       service.bindRuntime(context.runtime)
-      return service.startCall({
+      return startRpcVoiceCall({
+        service,
+        runtime: context.runtime,
         bot,
         settings: settings.realtimeVoice,
-        createVoiceSession: () =>
-          startBotSession(context.runtime, bot, {
-            background: true,
-            userConversationName: voiceThreadTitle()
-          })
+        title: voiceThreadTitle(),
+        ...(context.connectionId ? { connectionId: context.connectionId } : {}),
+        ...(context.signal ? { signal: context.signal } : {})
       })
     }
   }),

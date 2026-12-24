@@ -26338,7 +26338,7 @@
           "durationDescription": "Default per-call cap. Bots can override it in their settings.",
           "minutes": "{{minutes}} min",
           "cost": "Cost limit",
-          "costDescription": "Estimated per-call cap in CNY, using a conservative per-minute rate until MOSS usage pricing is verified.",
+          "costDescription": "Estimated per-call cap in CNY, based on an estimated ¥0.25/min voice-only rate and reconciled against MOSS usage receipts when available.",
           "cny": "CNY {{amount}}"
         }
       },

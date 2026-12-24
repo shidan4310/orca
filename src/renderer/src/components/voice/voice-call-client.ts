@@ -13,6 +13,7 @@ import { failVoiceCallStart } from './voice-call-start-failure'
 import { VoiceCallPendingClient } from './voice-call-pending-client'
 import { VoiceDelegationClientBridge } from './voice-delegation-client'
 import { VoiceProviderPromptClient } from './voice-provider-prompt-client'
+import { voiceResumeGrantForSdk } from './voice-resume-grant-error'
 import {
   BUSY_VOICE_CALL_UI_STATUSES,
   INITIAL_VOICE_CALL_UI_STATE,
@@ -118,14 +119,10 @@ export class VoiceCallClient {
         audioContext: audio.audioContext,
         outputMuted: this.state.outputMuted,
         handlers: {
-          getResumeGrant: async ({ sessionId, controlCredential }) => {
-            const result = await this.deps.rpc.resumeGrant(
-              started.call.callId,
-              sessionId,
-              controlCredential
-            )
-            return result.grant
-          },
+          getResumeGrant: ({ sessionId, controlCredential }) =>
+            voiceResumeGrantForSdk(() =>
+              this.deps.rpc.resumeGrant(started.call.callId, sessionId, controlCredential)
+            ),
           onState: (state, reason) => this.onSdkState(state, reason),
           onEvent: (event) => handleSdkCallEvent(this.eventHost, event)
         }
