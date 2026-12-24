@@ -33,7 +33,9 @@ import {
   readVoiceThread
 } from './voice-call-service-thread'
 import { startVoiceCall, type StartVoiceCallInput } from './voice-call-service-start'
+import { listVoiceCallSummaries } from './voice-call-service-summary'
 import type { VoiceCallStore } from './voice-call-store'
+import type { VoiceBotCallSummaryList } from '../../shared/realtime-voice/voice-call-summary'
 import { VoiceSessionDiscardRegistry } from './voice-session-discard-registry'
 
 const DEFAULT_RENDERER_END_GRACE_MS = 10_000
@@ -244,6 +246,10 @@ export class VoiceCallService {
 
   readThread(botId: string, voiceSessionId: string): VoiceThreadHistory {
     return readVoiceThread(this.store, botId, voiceSessionId)
+  }
+
+  listCallSummaries(botId: string, limit?: number): VoiceBotCallSummaryList {
+    return listVoiceCallSummaries(this.store, botId, limit, this.runtime.now())
   }
 
   listCallsForBot(botId: string): VoiceCallRecord[] {

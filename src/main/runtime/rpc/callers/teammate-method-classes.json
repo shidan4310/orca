@@ -1346,6 +1346,7 @@
     "voice.call.resumeGrant",
     "voice.call.start",
     "voice.call.subscribe",
+    "voice.calls.listForBot",
     "voice.mossKey.clear",
     "voice.thread.get",
     "voice.mossKey.set",

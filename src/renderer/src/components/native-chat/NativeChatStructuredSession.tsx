@@ -27,6 +27,7 @@ import { NativeChatMarkdownImageOwnerContext } from './media/images/native-chat-
 import { useRecheckNativeChatFileLinksWhenTurnEnds } from './links/actions/use-native-chat-file-link-existence'
 import { useBotChatOwner } from '../bots/use-bot-chat-identity'
 import { useVoiceThreadHistory, VoiceThreadView } from '@/components/voice/VoiceThreadView'
+import { VoiceMainChatSummarySlot } from '@/components/voice/VoiceMainChatSummaryCard'
 import {
   NativeChatSlackMirrorContext,
   useNativeChatSlackMirror
@@ -266,6 +267,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
             )}
             <NativeChatWorkerAutoCloseBanner pane={activeProps} />
             <NativeChatDockTranscript>
+              <VoiceMainChatSummarySlot bot={chatBot} sessionId={props.sessionId} />
               <NativeChatWorkerChipHost chip={subagents.chip}>
                 <NativeChatContextClearFade
                   clearing={controller.contextClear.clearing && viewState.kind !== 'error'}

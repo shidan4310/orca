@@ -11,6 +11,7 @@ import {
 import { APPROVAL_DECLINE_WORDS_MAX_LENGTH } from '../../agent-session/requests/prompts/agent-session-approval-decline'
 import { MAX_PROMPT_BYTES } from '../structured-agent-session/structured-agent-session-message-params'
 import { measureUtf8ByteLength } from '../../text/utf8-byte-limits'
+import { VOICE_BOT_CALL_SUMMARY_MAX_LIMIT } from '../../realtime-voice/voice-call-summary'
 
 export const MOSS_API_KEY_MAX_LENGTH = 1024
 export const VOICE_CALL_ID_MAX_LENGTH = 128
@@ -86,6 +87,13 @@ export const VoiceThreadGet = lazyZodSchema(() =>
   z.strictObject({
     botId: requiredString('Missing bot ID'),
     sessionId: requiredString('Missing session ID')
+  })
+)
+
+export const VoiceCallsListForBot = lazyZodSchema(() =>
+  z.strictObject({
+    botId: requiredString('Missing bot ID'),
+    limit: z.number().int().min(1).max(VOICE_BOT_CALL_SUMMARY_MAX_LIMIT).optional()
   })
 )
 
@@ -173,3 +181,4 @@ export type VoiceCallEventInput = z.infer<typeof VoiceCallEventParams>
 export type VoiceCallResumeGrantInput = z.infer<typeof VoiceCallResumeGrantParams>
 export type VoicePendingActionDecideParams = z.infer<typeof VoicePendingActionDecide>
 export type VoiceProviderPromptRespondParams = z.infer<typeof VoiceProviderPromptRespond>
+export type VoiceCallsListForBotParams = z.infer<typeof VoiceCallsListForBot>

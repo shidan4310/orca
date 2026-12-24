@@ -27300,6 +27300,27 @@
         "regionLabel": "Agent needs your input",
         "heading": "Agent needs your input",
         "waitingCount": "{{count}} waiting"
+      },
+      "summary": {
+        "ending": "Ending",
+        "ongoing": "Ongoing",
+        "backgroundContinuing": "Background work continuing",
+        "ended": "Ended",
+        "delegationRunning": "Delegated task running",
+        "delegationContinuing": "Delegated task continuing in background",
+        "delegationCompleted": "Delegated task completed",
+        "delegationFailed": "Delegated task failed",
+        "delegationCancelled": "Delegated task cancelled",
+        "callLabel": "Voice call {{time}}",
+        "callAt": "Voice call · {{time}}",
+        "duration": "Duration {{duration}}",
+        "openAria": "View voice call thread",
+        "open": "View voice call",
+        "label": "Voice call activity",
+        "title": "Voice calls",
+        "count": "{{count}} recent calls",
+        "hideOlder": "Hide earlier calls",
+        "showOlder": "Show {{count}} earlier calls"
       }
     }
   },
@@ -34137,7 +34158,8 @@
       },
       "kindConnector": "{{source}} chat",
       "emptyHint": "New chats, automation runs, and their workers will appear here.",
-      "kindVoice": "Voice call"
+      "kindVoice": "Voice call",
+      "voiceThreadHint": "Open voice thread history"
     },
     "cloudSignIn": {
       "automationScheduledOnly": "Runs on its schedule only: its events are paused while signed out of Orca",

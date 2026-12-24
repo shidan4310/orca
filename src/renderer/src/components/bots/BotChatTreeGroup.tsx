@@ -98,9 +98,11 @@ function BotChatPreview({
       ? null
       : chat.origin === 'home'
         ? t('bots.chats.sayHi', 'Say hi to {{name}}', { name: bot.name })
-        : chat.live === 'idle'
-          ? t('bots.chats.noMessages', 'No messages yet')
-          : null)
+        : chat.origin === 'voice'
+          ? t('bots.chats.voiceThreadHint', 'Open voice thread history')
+          : chat.live === 'idle'
+            ? t('bots.chats.noMessages', 'No messages yet')
+            : null)
   // A teammate's Home is titled by their name already.
   const person = hidePerson || chat.homeOf ? null : (chat.person?.name ?? null)
   const parts: { key: string; node: React.ReactNode }[] = [

@@ -10,6 +10,7 @@ import {
   VoiceCallGetActiveParams,
   VoiceCallResumeGrantParams,
   VoiceCallStart,
+  VoiceCallsListForBot,
   VoiceCallSubscribeParams,
   VoiceMossKeySet,
   VoicePendingActionDecide,
@@ -105,6 +106,21 @@ export const VOICE_RPC_METHODS = [
         throw new VoiceCallError('bot_not_found')
       }
       return getVoiceCallService().readThread(params.botId, params.sessionId)
+    }
+  }),
+  defineMethod({
+    name: 'voice.calls.listForBot',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: VoiceCallsListForBot,
+    handler: async (params, context) => {
+      ownerVoiceCall(context)
+      context.runtime.bots.assertEnabled()
+      const bot = context.runtime.bots.list().find((entry) => entry.id === params.botId)
+      if (!bot) {
+        throw new VoiceCallError('bot_not_found')
+      }
+      return getVoiceCallService().listCallSummaries(params.botId, params.limit)
     }
   }),
   defineMethod({

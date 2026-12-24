@@ -34,6 +34,12 @@ describe('a chat row’s second line', () => {
     expect(line(chat({}))).toBe('No messages yet')
   })
 
+  it('shows voice thread history guidance instead of an empty side chat message', () => {
+    expect(line(chat({ origin: 'voice', title: 'Voice call · 12-24 17:41' }))).toBe(
+      'Open voice thread history'
+    )
+  })
+
   it('names a teammate after the place, unless a person is picked', () => {
     const alice = chat({
       origin: 'slack',

@@ -19,10 +19,13 @@ export function withViewerChatTabs(
   }))
 }
 
-/** The chats the sidebar lists: Home always, on any agent, owned or shared, made yet or not; the rest
- *  only with an open tab (an older host doesn't say, so its open chats all list). */
+/** The chats the sidebar lists: Home and voice threads always (voice history stays reachable without
+ *  a tab), the rest only with an open tab (an older host doesn't say, so its open chats all list). */
 export function botSidebarListedChats(chats: readonly BotChatTreeChat[]): BotChatTreeChat[] {
-  return chats.filter((chat) => !chat.closed && (chat.origin === 'home' || chat.tab !== false))
+  return chats.filter(
+    (chat) =>
+      !chat.closed && (chat.origin === 'home' || chat.origin === 'voice' || chat.tab !== false)
+  )
 }
 
 /** The viewer's own live lines: 0 while one waits on the owner, 1 while one works. */
