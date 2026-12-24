@@ -88,6 +88,8 @@ function makeHarness(
     startError?: unknown
     audioError?: unknown
     subscribeEvent?: unknown
+    beforeConnectResolve?: (handlers: VoiceRtcHandlers) => void
+    connectGate?: Promise<void>
   } = {}
 ) {
   let now = 0
@@ -158,6 +160,10 @@ function makeHarness(
   })
   const connect = vi.fn(async (input) => {
     rtcHandlers = input.handlers
+    options.beforeConnectResolve?.(input.handlers)
+    if (options.connectGate) {
+      await options.connectGate
+    }
     return rtc
   })
   const deps: VoiceCallClientDeps = {
@@ -254,6 +260,53 @@ describe('VoiceCallClient', () => {
     harness.client.toggleOutputMuted()
     expect(harness.rtc.setOutputMuted).toHaveBeenCalledWith(true)
     expect(harness.client.getState().outputMuted).toBe(true)
+  })
+
+  it('stays active when the SDK reports active before connect resolves', async () => {
+    const harness = makeHarness({
+      beforeConnectResolve: (handlers) => handlers.onState('active')
+    })
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    expect(harness.rtc.hangup).not.toHaveBeenCalled()
+    expect(harness.client.getState()).toMatchObject({
+      status: 'active',
+      endReason: null
+    })
+    expect(harness.sent).toContainEqual({
+      callId: 'call-1',
+      seq: 0,
+      event: { kind: 'state', state: 'active', mossSessionId: 'moss-session-1' }
+    })
+  })
+
+  it('keeps a canceled connecting call ended and hangs up the late RTC connection once', async () => {
+    let releaseConnect: () => void = () => undefined
+    const connectGate = new Promise<void>((resolve) => {
+      releaseConnect = resolve
+    })
+    const harness = makeHarness({ connectGate })
+    const start = harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    await flushAsync()
+    expect(harness.client.getState().status).toBe('connecting')
+
+    await harness.client.hangup('user_hangup')
+    expect(harness.client.getState()).toMatchObject({
+      status: 'ended',
+      endReason: 'user_hangup'
+    })
+    harness.handlers().onState('active')
+    expect(harness.client.getState()).toMatchObject({
+      status: 'ended',
+      endReason: 'user_hangup'
+    })
+
+    releaseConnect()
+    await start
+    expect(harness.rtc.hangup).toHaveBeenCalledTimes(1)
+    expect(harness.client.getState()).toMatchObject({
+      status: 'ended',
+      endReason: 'user_hangup'
+    })
   })
 
   it('hangs up through the backend and SDK, reports the receipt and cleans up', async () => {

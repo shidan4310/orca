@@ -128,8 +128,13 @@ export class VoiceCallClient {
         }
       })
       this.rtc = rtc
-      if (this.state.status !== 'connecting') {
+      // SDK reports active before connect() resolves; accept both, but never resurrect a canceled call.
+      if (this.state.status !== 'connecting' && this.state.status !== 'active') {
+        this.ending = true
         await rtc.hangup().catch(() => undefined)
+        if (this.rtc === rtc) {
+          this.rtc = null
+        }
         return
       }
       this.setState({ status: 'active' })
@@ -297,7 +302,6 @@ export class VoiceCallClient {
     this.audio = null
     this.rtc = null
     this.currentCallId = null
-    this.ending = false
   }
 
   private now(): number {
