@@ -88,7 +88,7 @@ export class VoiceCallService {
       emit: (callId, event) => this.emit(callId, event),
       onCallEnded: (callId) => {
         this.actionGate.expireForCall(callId)
-        this.delegations.cancelCall(callId, 'call_ended')
+        // Normal hangup stops MOSS frames but lets delegated voice-thread turns finish.
         this.prompts.stopCall(callId)
         this.startDiscards.discard(callId)
       },
@@ -262,7 +262,9 @@ export class VoiceCallService {
   }
 
   shutdown(reason: VoiceCallEndReason = 'app_quit'): VoiceCallRecord[] {
-    return shutdownVoiceCalls({ store: this.store, runtime: this.runtime }, reason)
+    const ended = shutdownVoiceCalls({ store: this.store, runtime: this.runtime }, reason)
+    this.delegations.dispose()
+    return ended
   }
 
   async deleteVoiceThread(voiceSessionId: string): Promise<number> {

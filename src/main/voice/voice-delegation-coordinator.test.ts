@@ -320,18 +320,115 @@ describe('VoiceDelegationCoordinator', () => {
     cleanup(ctx)
   })
 
-  it('cancels active delegations on call end and never emits after the call ends', async () => {
+  it('continues active and queued delegations after call end without emitting MOSS frames', async () => {
+    const { driver, calls } = makeDriver()
+    const ctx = setup(driver)
+    const { callId, voiceSessionId } = await ctx.start()
+    ctx.create(callId, request({ delegationId: 'del-1', objective: 'First task' }))
+    ctx.create(callId, request({ delegationId: 'del-2', objective: 'Second task' }), 2)
+    await flushAsync()
+    expect(driver.start).toHaveBeenCalledTimes(1)
+    const beforeEnd = ctx.appends().length
+    await ctx.service.endCall({ callId })
+    ctx.service.handleEvent({
+      callId,
+      seq: 3,
+      event: { kind: 'closed', reason: 'user_hangup' }
+    })
+    expect(ctx.store.getCall(callId)).toMatchObject({ state: 'ended', endReason: 'user_hangup' })
+    expect(calls[0]!.cancel).not.toHaveBeenCalled()
+
+    calls[0]!.input.onProgress('Still checking after hangup')
+    calls[0]!.resolve({ status: 'completed', result: 'First task delivered.' })
+    await flushAsync()
+    expect(driver.start).toHaveBeenCalledTimes(2)
+    expect(calls[0]!.cancel).not.toHaveBeenCalled()
+    expect(ctx.appends()).toHaveLength(beforeEnd)
+
+    calls[1]!.input.onProgress('Second task progress after hangup')
+    calls[1]!.resolve({ status: 'completed', result: 'Second task delivered.' })
+    await flushAsync()
+    expect(ctx.appends()).toHaveLength(beforeEnd)
+    const transcript = ctx.service.readThread(BOT.id, voiceSessionId).calls[0]!.transcript
+    expect(transcript).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          delegationId: 'del-1',
+          text: 'Delegation progress: Still checking after hangup'
+        }),
+        expect.objectContaining({
+          delegationId: 'del-1',
+          text: 'Delegation completed: First task delivered.'
+        }),
+        expect.objectContaining({
+          delegationId: 'del-2',
+          text: 'Delegation progress: Second task progress after hangup'
+        }),
+        expect.objectContaining({
+          delegationId: 'del-2',
+          text: 'Delegation completed: Second task delivered.'
+        })
+      ])
+    )
+    cleanup(ctx)
+  })
+
+  it('accepts a delegation arriving while the call is ending and runs it without MOSS frames', async () => {
+    const { driver } = makeDriver()
+    const ctx = setup(driver)
+    const { callId, voiceSessionId } = await ctx.start()
+    await ctx.service.endCall({ callId })
+    ctx.create(callId, request({ delegationId: 'del-late' }))
+    await flushAsync()
+    expect(driver.start).toHaveBeenCalledTimes(1)
+    expect(ctx.appends()).toHaveLength(0)
+    expect(ctx.service.readThread(BOT.id, voiceSessionId).calls[0]!.transcript).toContainEqual(
+      expect.objectContaining({ text: 'Delegation started: Inspect the failing build' })
+    )
+    cleanup(ctx)
+  })
+
+  it('cancels active and queued delegations when the voice thread is deleted after call end', async () => {
+    const { driver, calls } = makeDriver()
+    const ctx = setup(driver)
+    const { callId, voiceSessionId } = await ctx.start()
+    ctx.create(callId, request({ delegationId: 'del-1' }))
+    ctx.create(callId, request({ delegationId: 'del-2' }), 2)
+    await flushAsync()
+    await ctx.service.endCall({ callId })
+    ctx.service.handleEvent({
+      callId,
+      seq: 3,
+      event: { kind: 'closed', reason: 'user_hangup' }
+    })
+    expect(calls[0]!.cancel).not.toHaveBeenCalled()
+
+    expect(await ctx.service.deleteVoiceThread(voiceSessionId)).toBe(1)
+    expect(calls[0]!.cancel).toHaveBeenCalledWith('call_deleted')
+    expect(ctx.store.getCall(callId)).toBeNull()
+    const eventsAfterDelete = ctx.appends().length
+    calls[0]!.resolve({ status: 'completed', result: 'Late after delete' })
+    await flushAsync()
+    expect(ctx.appends()).toHaveLength(eventsAfterDelete)
+    cleanup(ctx)
+  })
+
+  it('cancels active and queued delegations when the bot is deleted after call end', async () => {
     const { driver, calls } = makeDriver()
     const ctx = setup(driver)
     const { callId } = await ctx.start()
-    ctx.create(callId, request())
+    ctx.create(callId, request({ delegationId: 'del-1' }))
+    ctx.create(callId, request({ delegationId: 'del-2' }), 2)
     await flushAsync()
-    const beforeEnd = ctx.appends().length
     await ctx.service.endCall({ callId })
-    expect(calls[0]!.cancel).toHaveBeenCalledWith('call_ended')
-    calls[0]!.resolve({ status: 'completed', result: 'Late result' })
-    await flushAsync()
-    expect(ctx.appends()).toHaveLength(beforeEnd)
+    ctx.service.handleEvent({
+      callId,
+      seq: 3,
+      event: { kind: 'closed', reason: 'user_hangup' }
+    })
+    expect(await ctx.service.deleteCallsForBot(BOT.id)).toBe(1)
+    expect(calls[0]!.cancel).toHaveBeenCalledWith('bot_deleted')
+    expect(ctx.store.getCall(callId)).toBeNull()
     cleanup(ctx)
   })
 
@@ -363,7 +460,7 @@ describe('VoiceDelegationCoordinator', () => {
     await flushAsync()
     const before = ctx.appends().length
     ctx.service.shutdown('app_quit')
-    expect(calls[0]!.cancel).toHaveBeenCalledWith('call_ended')
+    expect(calls[0]!.cancel).toHaveBeenCalledWith('app_quit')
     expect(ctx.store.getCall(callId)).toMatchObject({
       state: 'ended',
       endReason: 'app_quit'

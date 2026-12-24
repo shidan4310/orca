@@ -14,7 +14,6 @@ import type {
 import { VoiceDelegationOutput } from './voice-delegation-output'
 import { VoiceDelegationQueue, type DelegationEntry } from './voice-delegation-queue'
 import {
-  isActiveVoiceCall,
   normalizeDelegationError,
   normalizeDelegationProgress,
   VOICE_DELEGATION_DEFAULT_TIMEOUT_MS
@@ -43,6 +42,8 @@ const MAX_ACK_CACHE = 2048
 export class VoiceDelegationCoordinator {
   private readonly queue = new VoiceDelegationQueue()
   private readonly ackedEventIds = new Set<string>()
+  /** Deletion/shutdown blocks new delegations; normal hangup keeps existing work running. */
+  private readonly sealedCalls = new Set<string>()
   private readonly output: VoiceDelegationOutput
 
   constructor(private readonly deps: VoiceDelegationCoordinatorDeps) {
@@ -56,7 +57,7 @@ export class VoiceDelegationCoordinator {
 
   handleCreated(callId: string, request: VoiceDelegationRequest): void {
     const call = this.deps.store.getCall(callId)
-    if (!isActiveVoiceCall(call)) {
+    if (!call || this.sealedCalls.has(callId)) {
       return
     }
     const entry = this.queue.create(callId, request, this.deps.getRuntime())
@@ -110,6 +111,7 @@ export class VoiceDelegationCoordinator {
   }
 
   cancelCall(callId: string, reason = 'call_ended'): void {
+    this.sealedCalls.add(callId)
     const entries = this.queue.entriesForCall(callId)
     if (entries.length === 0) {
       return
@@ -144,9 +146,8 @@ export class VoiceDelegationCoordinator {
       return
     }
     const call = this.deps.store.getCall(entry.callId)
-    if (!isActiveVoiceCall(call)) {
-      this.finish(entry, 'cancelled', { cancelDriver: 'call_ended', startNext: false })
-      this.output.cancelled(entry.callId, entry.request, 'call_ended')
+    if (!call) {
+      this.finish(entry, 'cancelled', { cancelDriver: 'call_deleted', startNext: false })
       return
     }
     entry.status = 'running'
@@ -200,7 +201,7 @@ export class VoiceDelegationCoordinator {
     if (entry.settled || entry.cancelled) {
       return
     }
-    if (!isActiveVoiceCall(this.deps.store.getCall(entry.callId))) {
+    if (!this.deps.store.getCall(entry.callId)) {
       return
     }
     const progress = normalizeDelegationProgress(text)
