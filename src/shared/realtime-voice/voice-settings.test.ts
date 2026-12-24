@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BotUpdate } from '../rpc-contract/bots-lifecycle-params'
+import { applyBotUpdates } from '../rpc-contract/bots-params'
+import type { Bot } from '../bot-types'
 import {
   BotRealtimeVoiceSchema,
   DEFAULT_REALTIME_VOICE_SETTINGS,
@@ -51,7 +53,7 @@ describe('realtime voice settings', () => {
     })
   })
 
-  it('resolves per-bot overrides over global defaults and lets either turn calls off', () => {
+  it('lets an explicit per-bot enable override the global default in either direction', () => {
     expect(
       resolveEffectiveRealtimeVoiceConfig({
         global: DEFAULT_REALTIME_VOICE_SETTINGS,
@@ -74,6 +76,12 @@ describe('realtime voice settings', () => {
       resolveEffectiveRealtimeVoiceConfig({
         global: { ...DEFAULT_REALTIME_VOICE_SETTINGS, enabled: false },
         bot: { realtimeVoice: { enabled: true } }
+      }).enabled
+    ).toBe(true)
+    expect(
+      resolveEffectiveRealtimeVoiceConfig({
+        global: { ...DEFAULT_REALTIME_VOICE_SETTINGS, enabled: false },
+        bot: { realtimeVoice: { maxCostCny: 5 } }
       }).enabled
     ).toBe(false)
   })
@@ -104,6 +112,41 @@ describe('realtime voice settings', () => {
         updates: { realtimeVoice: { maxDurationMinutes: 999 } }
       }).success
     ).toBe(false)
+  })
+
+  it('applies and clears explicit per-bot voice overrides without touching other bot fields', () => {
+    const bot: Bot = {
+      id: 'bot-1',
+      name: 'Atlas',
+      hostId: 'local',
+      folder: 'atlas',
+      folderWorkspaceId: 'fw-1',
+      agent: 'claude',
+      avatar: null,
+      paused: false,
+      notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true },
+      members: [],
+      slack: null,
+      linear: null,
+      github: null,
+      chatSessionId: null,
+      createdAt: 1,
+      updatedAt: 1
+    }
+    const enabled = applyBotUpdates(bot, {
+      realtimeVoice: { enabled: true, maxCostCny: 10 }
+    })
+    expect(enabled).toMatchObject({
+      id: 'bot-1',
+      name: 'Atlas',
+      paused: false,
+      realtimeVoice: { enabled: true, maxCostCny: 10 }
+    })
+    expect(applyBotUpdates(enabled, { realtimeVoice: null }).realtimeVoice).toBeUndefined()
+    expect(applyBotUpdates(enabled, { name: 'Builder' }).realtimeVoice).toEqual({
+      enabled: true,
+      maxCostCny: 10
+    })
   })
 
   it('warns at 80% and reaches duration or cost caps independently', () => {

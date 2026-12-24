@@ -164,6 +164,24 @@ describe('VoiceCallService', () => {
     store.dispose()
   })
 
+  it('allows an explicit per-bot enable even when the global default is off', async () => {
+    const { service, store } = makeService()
+    try {
+      const started = await service.startCall({
+        bot: { ...BOT, realtimeVoice: { enabled: true, maxCostCny: 10 } },
+        settings: { ...DEFAULT_REALTIME_VOICE_SETTINGS, enabled: false }
+      })
+      expect(started.call).toMatchObject({
+        botId: 'bot-1',
+        state: 'starting',
+        caps: { maxDurationMinutes: 15, maxCostCny: 10, cnyPerMinute: 0.25 }
+      })
+    } finally {
+      service.dispose()
+      store.dispose()
+    }
+  })
+
   it('releases the bot after a grant failure and records the provider error safely', async () => {
     const { service, store, port } = makeService()
     port.failNext(

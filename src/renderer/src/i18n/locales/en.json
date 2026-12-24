@@ -26333,7 +26333,7 @@
           "title": "Realtime voice calls",
           "description": "Full-duplex voice chat in bot chats on this Mac, powered by MOSS-Live.",
           "enabled": "Allow voice calls",
-          "enabledDescription": "Show the voice call entry on local bot chats.",
+          "enabledDescription": "Default for local bot chats. A bot’s own Voice switch overrides it.",
           "duration": "Call length limit",
           "durationDescription": "Default per-call cap. Bots can override it in their settings.",
           "minutes": "{{minutes}} min",

@@ -228,7 +228,7 @@ export function MossVoiceSettings({
           label={t('components.settings.voice.realtimeVoice.enabled', 'Allow voice calls')}
           description={t(
             'components.settings.voice.realtimeVoice.enabledDescription',
-            'Show the voice call entry on local bot chats.'
+            'Default for local bot chats. A bot’s own Voice switch overrides it.'
           )}
           control={
             <Switch

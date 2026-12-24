@@ -92,7 +92,7 @@ export type BotRealtimeVoice = {
   maxCostCny?: number
 }
 
-/** Absent fields inherit the global defaults; an empty object leaves the bot on defaults. */
+/** Absent fields inherit the global defaults; an explicit enable/disable overrides the global default. */
 export const BotRealtimeVoiceSchema = lazyZodSchema(() =>
   z
     .object({
@@ -114,6 +114,13 @@ export type EffectiveRealtimeVoiceConfig = {
   caps: VoiceCallCapSnapshot
 }
 
+export function resolveRealtimeVoiceEnabled(input: {
+  global: Partial<RealtimeVoiceSettings> | null | undefined
+  bot?: { realtimeVoice?: BotRealtimeVoice } | null
+}): boolean {
+  return input.bot?.realtimeVoice?.enabled ?? normalizeRealtimeVoiceSettings(input.global).enabled
+}
+
 export function resolveEffectiveRealtimeVoiceConfig(input: {
   global: RealtimeVoiceSettings | undefined
   bot?: { realtimeVoice?: BotRealtimeVoice } | null
@@ -121,7 +128,7 @@ export function resolveEffectiveRealtimeVoiceConfig(input: {
   const global = normalizeRealtimeVoiceSettings(input.global)
   const bot = input.bot?.realtimeVoice
   return {
-    enabled: global.enabled && (bot?.enabled ?? true),
+    enabled: resolveRealtimeVoiceEnabled(input),
     model: global.model,
     caps: {
       maxDurationMinutes: bot?.maxDurationMinutes ?? global.defaultMaxDurationMinutes,

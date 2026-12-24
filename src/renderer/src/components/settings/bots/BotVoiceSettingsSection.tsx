@@ -1,8 +1,12 @@
 import { PhoneCall } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
-import type { BotRealtimeVoice } from '../../../../../shared/realtime-voice/voice-settings'
+import {
+  resolveRealtimeVoiceEnabled,
+  type BotRealtimeVoice
+} from '../../../../../shared/realtime-voice/voice-settings'
 import {
   Select,
   SelectContent,
@@ -36,8 +40,9 @@ export function BotVoiceSettingsSection({
   update: Update
 }): React.JSX.Element {
   const t = useTranslate()
+  const globalVoice = useAppStoreKey('settings', (settings) => settings?.realtimeVoice)
   const voice: BotRealtimeVoice = bot.realtimeVoice ?? {}
-  const enabled = voice.enabled ?? true
+  const enabled = resolveRealtimeVoiceEnabled({ global: globalVoice, bot })
   const updateVoice = (patch: Partial<BotRealtimeVoice>): void => {
     void update({ realtimeVoice: { ...voice, ...patch } })
   }
@@ -150,7 +155,8 @@ export function BotVoiceSettingsGroup({
   open: (page: BotSettingsPage) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const checked = bot.realtimeVoice?.enabled ?? true
+  const globalVoice = useAppStoreKey('settings', (settings) => settings?.realtimeVoice)
+  const checked = resolveRealtimeVoiceEnabled({ global: globalVoice, bot })
   const title = t('settings.bots.voice.enabled', 'Voice calls')
   return (
     <SettingsInsetGroup title={t('settings.bots.voice.title', 'Voice')}>
