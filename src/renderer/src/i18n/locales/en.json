@@ -27295,6 +27295,11 @@
           "busy": "Another confirmation is already waiting.",
           "generic": "Could not send the confirmation. Try again."
         }
+      },
+      "providerPrompt": {
+        "regionLabel": "Agent needs your input",
+        "heading": "Agent needs your input",
+        "waitingCount": "{{count}} waiting"
       }
     }
   },

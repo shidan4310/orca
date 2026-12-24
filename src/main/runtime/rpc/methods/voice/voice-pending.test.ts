@@ -10,6 +10,7 @@ const service = vi.hoisted(() => ({
   getCall: vi.fn(),
   getTranscript: vi.fn(),
   getOpenPendingAction: vi.fn(),
+  getProviderPrompts: vi.fn(() => []),
   subscribe: vi.fn()
 }))
 vi.mock('../../../../voice/voice-call-service-slot', () => ({
@@ -101,7 +102,9 @@ describe('voice.call.subscribe snapshot', () => {
       type: 'ready',
       call,
       transcript: [],
-      pendingAction: pending
+      pendingAction: pending,
+      providerPrompts: [],
+      providerPrompt: null
     })
     controller.abort()
     await promise

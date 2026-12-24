@@ -13,6 +13,7 @@ import {
   VoiceCallSubscribeParams,
   VoiceMossKeySet,
   VoicePendingActionDecide,
+  VoiceProviderPromptRespond,
   VoiceThreadGet
 } from '../../../../../shared/rpc-contract/voice/voice-params'
 import {
@@ -24,6 +25,7 @@ import {
 import { getVoiceCallService } from '../../../../voice/voice-call-service-slot'
 import { VoiceCallError } from '../../../../voice/voice-call-error'
 import { ownerOnly } from '../bots-caller-gates'
+import { structuredCallerFor } from '../structured-sessions/creation/structured-agent-session-gate'
 import { startBotSession } from '../../../../bots/bot-chat-session'
 import type { VoiceCallServerEvent } from '../../../../../shared/realtime-voice/voice-call-types'
 
@@ -111,13 +113,39 @@ export const VOICE_RPC_METHODS = [
     share: 'not-shared',
     params: VoicePendingActionDecide,
     handler: async ({ actionId, decision }, context) => {
-      if (context.caller?.kind !== 'desktop' || context.plugin !== undefined) {
+      if (
+        context.caller?.kind !== 'desktop' ||
+        context.plugin !== undefined ||
+        context.orchestrationCaller !== undefined
+      ) {
         throw new InvalidArgumentError(
           'Only an owner’s Orca desktop window can confirm a voice action.'
         )
       }
       const action = getVoiceCallService().decidePendingAction(actionId, decision)
       return { action }
+    }
+  }),
+  defineMethod({
+    name: 'voice.providerPrompt.respond',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: VoiceProviderPromptRespond,
+    handler: async (params, context) => {
+      ownerVoiceCall(context)
+      if (
+        context.caller?.kind !== 'desktop' ||
+        context.plugin !== undefined ||
+        context.orchestrationCaller !== undefined
+      ) {
+        throw new InvalidArgumentError(
+          'Only an owner’s Orca desktop window can answer a voice prompt.'
+        )
+      }
+      return getVoiceCallService().respondProviderPrompt({
+        params,
+        caller: structuredCallerFor(context)
+      })
     }
   }),
   defineMethod({
@@ -172,7 +200,14 @@ export const VOICE_RPC_METHODS = [
     params: VoiceCallGetActiveParams,
     handler: async ({ botId }, context) => {
       ownerVoiceCall(context)
-      return { call: getVoiceCallService().getActiveCall(botId) }
+      const service = getVoiceCallService()
+      const call = service.getActiveCall(botId)
+      const providerPrompts = call ? (service.getProviderPrompts?.(call.callId) ?? []) : []
+      return {
+        call,
+        providerPrompts,
+        providerPrompt: providerPrompts[0] ?? null
+      }
     }
   }),
   defineStreamingMethod({
@@ -219,11 +254,14 @@ export const VOICE_RPC_METHODS = [
           ctx.runtime.cleanupSubscription(subscriptionId)
           return
         }
+        const providerPrompts = service.getProviderPrompts?.(callId) ?? []
         emit({
           type: 'ready',
           call,
           transcript: service.getTranscript(callId),
-          pendingAction: service.getOpenPendingAction(callId)
+          pendingAction: service.getOpenPendingAction(callId),
+          providerPrompts,
+          providerPrompt: providerPrompts[0] ?? null
         })
       })
     }

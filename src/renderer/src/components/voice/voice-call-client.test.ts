@@ -8,6 +8,7 @@ import type {
   VoicePendingAction
 } from '../../../../shared/realtime-voice/voice-call-types'
 import { buildVoiceDelegationAppendEvent } from '../../../../shared/realtime-voice/voice-delegation-protocol'
+import type { VoiceProviderPrompt } from '../../../../shared/realtime-voice/voice-provider-prompt'
 import { VoiceCallClient } from './voice-call-client'
 import type {
   VoiceAudioHandles,
@@ -139,7 +140,8 @@ function makeHarness(
     })),
     decidePendingAction: vi.fn(async (_actionId, decision) => ({
       action: makePendingAction({ status: decision === 'approved' ? 'approved' : 'denied' })
-    }))
+    })),
+    respondProviderPrompt: vi.fn(async () => ({ ok: true as const }))
   }
   const rtc: VoiceRtcCall = {
     sessionId: 'moss-session-1',
@@ -611,5 +613,91 @@ describe('VoiceCallClient delegation bridge', () => {
       kind: 'delegation_cancelled',
       cancellation: { delegationId: 'del-1' }
     })
+  })
+})
+
+function providerPrompt(): VoiceProviderPrompt {
+  return {
+    kind: 'approval',
+    callId: 'call-1',
+    itemId: 'approval-1',
+    revision: 2,
+    delegationId: 'del-1',
+    status: 'pending',
+    title: 'Run shell command',
+    detail: 'git status',
+    options: [{ id: 'allow', label: 'Allow' }]
+  }
+}
+
+describe('VoiceCallClient provider prompts', () => {
+  it('tracks ready/event prompts, answers through RPC, and clears on hangup or end', async () => {
+    const harness = makeHarness()
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    const prompt = providerPrompt()
+    harness.backendEvent({
+      type: 'provider_prompt',
+      callId: 'call-1',
+      prompt,
+      prompts: [prompt]
+    })
+    expect(harness.client.getState().providerPrompts).toEqual([prompt])
+
+    await harness.client.respondToProviderPrompt(prompt, { kind: 'approval', optionId: 'allow' })
+    expect(harness.rpc.respondProviderPrompt).toHaveBeenCalledWith('call-1', {
+      itemId: 'approval-1',
+      expectedRevision: 2,
+      kind: 'approval',
+      optionId: 'allow'
+    })
+    expect(harness.client.getState().promptInFlight).toBeNull()
+    expect(harness.client.getState().providerPrompts).toEqual([prompt])
+
+    vi.mocked(harness.rpc.respondProviderPrompt).mockRejectedValueOnce(
+      Object.assign(new Error('stale'), { code: 'voice_prompt_stale' })
+    )
+    await harness.client.respondToProviderPrompt(prompt, { kind: 'approval', optionId: 'allow' })
+    expect(harness.client.getState().promptError).toEqual({
+      itemId: 'approval-1',
+      revision: 2,
+      kind: 'approval',
+      code: 'voice_prompt_stale'
+    })
+
+    harness.backendEvent({ type: 'provider_prompt', callId: 'call-1', prompt: null, prompts: [] })
+    expect(harness.client.getState().providerPrompts).toEqual([])
+    expect(harness.client.getState().promptError).toBeNull()
+
+    harness.backendEvent({
+      type: 'provider_prompt',
+      callId: 'call-1',
+      prompt,
+      prompts: [prompt]
+    })
+    await harness.client.hangup('user_hangup')
+    expect(harness.client.getState().providerPrompts).toEqual([])
+    expect(harness.client.getState().promptInFlight).toBeNull()
+    expect(harness.client.getState().promptError).toBeNull()
+  })
+
+  it('includes ready-snapshot prompts and clears them on backend ended events', async () => {
+    const prompt = providerPrompt()
+    const harness = makeHarness({
+      subscribeEvent: {
+        type: 'ready',
+        call: makeCall({ state: 'active' }),
+        transcript: [],
+        pendingAction: null,
+        providerPrompts: [prompt],
+        providerPrompt: prompt
+      }
+    })
+    await harness.client.startCall({ id: 'bot-1', name: 'Atlas' })
+    expect(harness.client.getState().providerPrompts).toEqual([prompt])
+    harness.backendEvent({
+      type: 'ended',
+      call: makeCall({ state: 'ended', endedAt: 10, endReason: 'user_hangup' })
+    })
+    expect(harness.client.getState().providerPrompts).toEqual([])
   })
 })

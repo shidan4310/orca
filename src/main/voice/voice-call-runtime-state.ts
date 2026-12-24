@@ -25,6 +25,15 @@ export type VoiceCallRuntimeContext = {
   clearTimeout: (handle: ReturnType<typeof setTimeout>) => void
 }
 
+export function clearAllRuntimeTimers(
+  ctx: Pick<VoiceCallRuntimeContext, 'runtimes' | 'clearTimeout'>
+): void {
+  for (const runtime of ctx.runtimes.values()) {
+    clearRuntimeTimers(ctx, runtime)
+  }
+  ctx.runtimes.clear()
+}
+
 export function runtimeFor(ctx: VoiceCallRuntimeContext, callId: string): CallRuntimeState {
   let runtime = ctx.runtimes.get(callId)
   if (!runtime) {

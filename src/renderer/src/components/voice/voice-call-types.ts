@@ -11,6 +11,10 @@ import type {
   VoiceMossGrant,
   VoiceCallEndReason
 } from '../../../../shared/realtime-voice/voice-call-types'
+import type {
+  VoiceProviderPrompt,
+  VoiceProviderPromptResponse
+} from '../../../../shared/realtime-voice/voice-provider-prompt'
 
 export type VoiceCallUiStatus =
   | 'idle'
@@ -41,6 +45,19 @@ export type VoiceCallUiState = {
   pendingAction: VoicePendingAction | null
   pendingDecision: 'approved' | 'denied' | null
   pendingError: string | null
+  providerPrompts: VoiceProviderPrompt[]
+  promptInFlight: {
+    itemId: string
+    revision: number
+    kind: VoiceProviderPrompt['kind']
+    optionId?: string
+  } | null
+  promptError: {
+    itemId: string
+    revision: number
+    kind: VoiceProviderPrompt['kind']
+    code: string
+  } | null
 }
 
 export const BUSY_VOICE_CALL_UI_STATUSES: ReadonlySet<VoiceCallUiStatus> = new Set([
@@ -69,7 +86,10 @@ export const INITIAL_VOICE_CALL_UI_STATE: VoiceCallUiState = {
   endReason: null,
   pendingAction: null,
   pendingDecision: null,
-  pendingError: null
+  pendingError: null,
+  providerPrompts: [],
+  promptInFlight: null,
+  promptError: null
 }
 
 export type VoicePendingDecideResult = {
@@ -97,6 +117,13 @@ export type VoiceCallRpc = {
     actionId: string,
     decision: 'approved' | 'denied'
   ): Promise<VoicePendingDecideResult>
+  respondProviderPrompt(
+    callId: string,
+    input: {
+      itemId: string
+      expectedRevision: number
+    } & VoiceProviderPromptResponse
+  ): Promise<{ ok: true }>
 }
 
 export type VoiceAudioHandles = {
@@ -139,3 +166,7 @@ export type VoiceCallClientDeps = {
 }
 
 export type { VoiceCallServerEvent, VoiceCallState }
+export type {
+  VoiceProviderPrompt,
+  VoiceProviderPromptResponse
+} from '../../../../shared/realtime-voice/voice-provider-prompt'

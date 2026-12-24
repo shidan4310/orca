@@ -4,18 +4,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceCallUiState } from './voice-call-types'
 import { INITIAL_VOICE_CALL_UI_STATE } from './voice-call-types'
 import type { VoicePendingAction } from '../../../../shared/realtime-voice/voice-call-types'
+import type { VoiceProviderPrompt } from '../../../../shared/realtime-voice/voice-provider-prompt'
 
 const mocks = vi.hoisted(() => ({
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each test sets a complete state before rendering.
   state: null as unknown as VoiceCallUiState,
-  decide: vi.fn()
+  decide: vi.fn(),
+  respondPrompt: vi.fn()
 }))
 
 function buttonDisabled(button: HTMLElement): boolean {
   return button instanceof HTMLButtonElement && button.disabled
 }
 vi.mock('./voice-call-client-instance', () => ({
-  useVoiceCallClient: () => ({ decidePendingAction: mocks.decide }),
+  useVoiceCallClient: () => ({
+    decidePendingAction: mocks.decide,
+    respondToProviderPrompt: mocks.respondPrompt
+  }),
   useVoiceCallState: () => mocks.state
 }))
 
@@ -24,6 +29,7 @@ import { VoiceCallPanel } from './VoiceCallPanel'
 afterEach(() => {
   cleanup()
   mocks.decide.mockReset()
+  mocks.respondPrompt.mockReset()
 })
 
 function pending(overrides: Partial<VoicePendingAction> = {}): VoicePendingAction {
@@ -129,5 +135,75 @@ describe('VoiceCallPanel pending actions', () => {
     expect(view.queryByText('Write notes.md')).toBeNull()
     view.unmount()
     expect(view.queryByText('Write notes.md')).toBeNull()
+  })
+})
+
+function providerApproval(): VoiceProviderPrompt {
+  return {
+    kind: 'approval',
+    callId: 'call-1',
+    itemId: 'approval-1',
+    revision: 2,
+    delegationId: 'del-1',
+    status: 'pending',
+    title: 'Run shell command',
+    detail: 'git status',
+    options: [
+      { id: 'allow', label: 'Allow', intent: 'allow_once' },
+      { id: 'deny', label: 'Deny', intent: 'reject_once' }
+    ]
+  }
+}
+
+describe('VoiceCallPanel provider prompts', () => {
+  it('renders provider approvals, submits answers, disables while in flight, and shows errors', () => {
+    const prompt = providerApproval()
+    mocks.state = activeState({ providerPrompts: [prompt] })
+    const view = render(<VoiceCallPanel />)
+    expect(view.getByText('Run shell command')).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: 'Allow' }))
+    expect(mocks.respondPrompt).toHaveBeenCalledWith(prompt, {
+      kind: 'approval',
+      optionId: 'allow'
+    })
+
+    mocks.state = activeState({
+      providerPrompts: [prompt],
+      promptInFlight: { itemId: 'approval-1', revision: 2, kind: 'approval', optionId: 'allow' }
+    })
+    view.rerender(<VoiceCallPanel />)
+    expect(buttonDisabled(view.getByRole('button', { name: /Allow/ }))).toBe(true)
+    expect(buttonDisabled(view.getByRole('button', { name: 'Deny' }))).toBe(true)
+
+    mocks.state = activeState({
+      providerPrompts: [prompt],
+      promptError: {
+        itemId: 'approval-1',
+        revision: 2,
+        kind: 'approval',
+        code: 'voice_prompt_stale'
+      }
+    })
+    view.rerender(<VoiceCallPanel />)
+    expect(view.getByRole('alert').textContent).toBe(
+      'This prompt changed. Review the latest request before answering.'
+    )
+  })
+
+  it('hides provider prompts while ending, ended, or in error', () => {
+    const prompt = providerApproval()
+    mocks.state = activeState({ providerPrompts: [prompt] })
+    const view = render(<VoiceCallPanel />)
+    expect(view.getByText('Run shell command')).toBeTruthy()
+    for (const status of ['ending', 'ended', 'error'] as const) {
+      mocks.state = activeState({ status, providerPrompts: [prompt] })
+      view.rerender(<VoiceCallPanel />)
+      expect(view.queryByText('Run shell command')).toBeNull()
+    }
+    mocks.state = activeState({ providerPrompts: [prompt] })
+    view.rerender(<VoiceCallPanel />)
+    expect(view.getByText('Run shell command')).toBeTruthy()
+    view.unmount()
+    expect(view.queryByText('Run shell command')).toBeNull()
   })
 })

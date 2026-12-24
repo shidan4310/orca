@@ -69,3 +69,29 @@ async function cleanupCall(
     runtime.runtimes.delete(call.callId)
   }
 }
+
+export async function deleteServiceVoiceThread(
+  store: VoiceCallStore,
+  runtime: VoiceCallRuntimeContext,
+  voiceSessionId: string,
+  stopCall: (callId: string) => void,
+  endCall: EndCall
+): Promise<number> {
+  for (const call of store.listCallsForVoiceSession(voiceSessionId)) {
+    stopCall(call.callId)
+  }
+  return deleteVoiceThreadRecords(store, runtime, endCall, voiceSessionId)
+}
+
+export async function deleteServiceVoiceBot(
+  store: VoiceCallStore,
+  runtime: VoiceCallRuntimeContext,
+  botId: string,
+  stopCall: (callId: string) => void,
+  endCall: EndCall
+): Promise<number> {
+  for (const call of store.listCallsForBot(botId, 100_000)) {
+    stopCall(call.callId)
+  }
+  return deleteVoiceBotRecords(store, runtime, endCall, botId)
+}

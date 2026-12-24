@@ -20,7 +20,10 @@ export const VOICE_CALL_ERROR_CODES = [
   'voice_action_external_denied',
   'voice_action_wrong_source',
   'voice_action_not_found',
-  'voice_action_not_pending'
+  'voice_action_not_pending',
+  'voice_prompt_not_pending',
+  'voice_prompt_stale',
+  'voice_prompt_failed'
 ] as const
 
 export type VoiceCallErrorCode = (typeof VOICE_CALL_ERROR_CODES)[number]
@@ -48,7 +51,10 @@ const MESSAGES: Record<VoiceCallErrorCode, string> = {
   voice_action_external_denied: 'Voice calls cannot send external messages in this version.',
   voice_action_wrong_source: 'This voice action needs a different confirmation.',
   voice_action_not_found: 'Pending voice action not found.',
-  voice_action_not_pending: 'Pending voice action is no longer waiting.'
+  voice_action_not_pending: 'Pending voice action is no longer waiting.',
+  voice_prompt_not_pending: 'This prompt is no longer waiting for an answer.',
+  voice_prompt_stale: 'This prompt changed. Review the latest request before answering.',
+  voice_prompt_failed: 'Could not send your answer. Please try again.'
 }
 
 export class VoiceCallError extends Error {

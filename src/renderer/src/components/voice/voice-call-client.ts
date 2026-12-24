@@ -7,17 +7,20 @@ import {
   handleSdkCallEvent,
   type VoiceCallClientEventHost
 } from './voice-call-client-events'
-import { VoiceCallTicker } from './voice-call-client-lifecycle'
+import * as lifecycle from './voice-call-client-lifecycle'
 import { isRecordValue, voiceErrorMessageOf } from './voice-call-client-errors'
 import { failVoiceCallStart } from './voice-call-start-failure'
 import { VoiceCallPendingClient } from './voice-call-pending-client'
 import { VoiceDelegationClientBridge } from './voice-delegation-client'
+import { VoiceProviderPromptClient } from './voice-provider-prompt-client'
 import {
   BUSY_VOICE_CALL_UI_STATUSES,
   INITIAL_VOICE_CALL_UI_STATE,
   type VoiceAudioHandles,
   type VoiceCallClientDeps,
   type VoiceCallUiState,
+  type VoiceProviderPrompt,
+  type VoiceProviderPromptResponse,
   type VoiceRtcCall
 } from './voice-call-types'
 
@@ -30,9 +33,10 @@ export class VoiceCallClient {
   private audio: VoiceAudioHandles | null = null
   private rtc: VoiceRtcCall | null = null
   private unsubscribeBackend: (() => void) | null = null
-  private readonly ticker: VoiceCallTicker
+  private readonly ticker: lifecycle.VoiceCallTicker
   private ending = false
   private readonly pendingClient: VoiceCallPendingClient
+  private readonly providerPrompts: VoiceProviderPromptClient
   private readonly delegation: VoiceDelegationClientBridge
 
   constructor(private readonly deps: VoiceCallClientDeps) {
@@ -52,7 +56,13 @@ export class VoiceCallClient {
         return status !== 'ending' && status !== 'ended' && status !== 'error' && status !== 'idle'
       }
     })
-    this.ticker = new VoiceCallTicker(
+    this.providerPrompts = new VoiceProviderPromptClient({
+      getState: () => this.state,
+      setState: (patch) => this.setState(patch),
+      currentCallId: () => this.currentCallId,
+      rpc: this.deps.rpc
+    })
+    this.ticker = new lifecycle.VoiceCallTicker(
       this.deps,
       () => this.state,
       (patch) => this.setState(patch)
@@ -144,16 +154,13 @@ export class VoiceCallClient {
 
   toggleMicMuted(): void {
     const muted = !this.state.micMuted
-    const track = this.audio?.stream.getAudioTracks()[0]
-    if (track) {
-      track.enabled = !muted
-    }
+    lifecycle.applyVoiceMicMuted(this.audio?.stream, muted)
     this.setState({ micMuted: muted })
   }
 
   toggleOutputMuted(): void {
     const muted = !this.state.outputMuted
-    this.rtc?.setOutputMuted(muted)
+    lifecycle.applyVoiceOutputMuted(this.rtc, muted)
     this.setState({ outputMuted: muted })
   }
 
@@ -169,6 +176,9 @@ export class VoiceCallClient {
     return this.pendingClient.decide(decision)
   }
 
+  respondToProviderPrompt = (prompt: VoiceProviderPrompt, response: VoiceProviderPromptResponse) =>
+    this.providerPrompts.respond(prompt, response)
+
   private async performHangup(
     reason: VoiceCallEndReason,
     requestBackendEnd: boolean
@@ -178,20 +188,15 @@ export class VoiceCallClient {
       this.setState({ status: 'ended', endReason: reason, warning: null })
       return
     }
-    if (
-      !this.currentCallId ||
-      this.ending ||
-      this.state.status === 'ended' ||
-      this.state.status === 'idle' ||
-      this.state.status === 'error'
-    ) {
+    const callId = this.currentCallId
+    if (!callId || !lifecycle.canPerformVoiceHangup(this.state, callId, this.ending)) {
       return
     }
     this.ending = true
     this.pendingClient.clear()
+    this.providerPrompts.reset()
     this.delegation.reset()
     this.setState({ status: 'ending', endReason: reason })
-    const callId = this.currentCallId
     if (requestBackendEnd) {
       try {
         await this.deps.rpc.end(callId, reason)
@@ -231,31 +236,22 @@ export class VoiceCallClient {
     state: 'active' | 'recovering' | 'disconnected' | 'ended',
     reason?: unknown
   ): void {
-    if (this.ending) {
-      return
-    }
-    if (state === 'active') {
-      this.setState({ status: 'active' })
-      this.pendingClient.sendReadback()
-      this.delegation.flush()
-      return
-    }
-    if (state === 'recovering' || state === 'disconnected') {
-      this.setState({ status: 'reconnecting' })
-      void this.enqueueEvent({ kind: 'state', state })
-      return
-    }
-    const sessionId = this.rtc?.sessionId ?? this.state.call?.mossSessionId ?? undefined
-    const reasonCode =
-      isRecordValue(reason) && typeof reason.code === 'string' ? reason.code : undefined
-    void this.enqueueEvent({
-      kind: 'state',
-      state: 'ended',
-      ...(reasonCode ? { reason: reasonCode.slice(0, 256) } : {}),
-      ...(sessionId ? { mossSessionId: sessionId } : {})
+    lifecycle.applyVoiceSdkStateChange({
+      ending: this.ending,
+      state,
+      ...(reason !== undefined ? { reason } : {}),
+      ...(this.rtc?.sessionId ? { rtcSessionId: this.rtc.sessionId } : {}),
+      ...(this.state.call?.mossSessionId
+        ? { callMossSessionId: this.state.call.mossSessionId }
+        : {}),
+      onActive: () => {
+        this.pendingClient.sendReadback()
+        this.delegation.flush()
+      },
+      sendState: (event) => void this.enqueueEvent(event),
+      cleanupLocal: () => this.cleanupLocal(),
+      setState: (patch) => this.setState(patch)
     })
-    this.cleanupLocal()
-    this.setState({ status: 'ended', warning: null, endReason: 'provider_error' })
   }
 
   private readonly eventHost: VoiceCallClientEventHost = {
@@ -265,6 +261,7 @@ export class VoiceCallClient {
     setState: (patch) => this.setState(patch),
     setPendingAction: (action) => this.pendingClient.setAction(action),
     clearPendingAction: (actionId) => this.pendingClient.clear(actionId),
+    setProviderPrompts: (prompts) => this.providerPrompts.applyPrompts(prompts),
     handleSdkDelegationEvent: (raw) => this.delegation.handleSdkEvent(raw),
     handleBackendDelegationAppend: (event) => this.delegation.handleBackendAppend(event),
     cleanupLocal: () => this.cleanupLocal(),
@@ -294,6 +291,7 @@ export class VoiceCallClient {
   private cleanupLocal(): void {
     this.pendingClient.clear()
     this.pendingClient.reset()
+    this.providerPrompts.reset()
     this.delegation.reset()
     this.ticker.stop()
     this.unsubscribeBackend?.()

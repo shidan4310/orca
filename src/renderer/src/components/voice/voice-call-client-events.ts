@@ -21,6 +21,7 @@ export type VoiceCallClientEventHost = {
   setState(patch: Partial<VoiceCallUiState>): void
   setPendingAction(action: VoicePendingAction): void
   clearPendingAction(actionId?: string): void
+  setProviderPrompts(prompts: unknown): void
   handleSdkDelegationEvent(raw: CallEvent): boolean
   handleBackendDelegationAppend(event: VoiceDelegationAppendEvent): void
   cleanupLocal(): void
@@ -56,6 +57,14 @@ export function handleBackendVoiceCallFrame(host: VoiceCallClientEventHost, raw:
   const event = raw as VoiceCallServerEvent
   if (event.type === 'ready') {
     onCallSnapshot(host, event.call)
+    if (event.call.endedAt === null) {
+      const prompts = Array.isArray(event.providerPrompts)
+        ? event.providerPrompts
+        : event.providerPrompt
+          ? [event.providerPrompt]
+          : []
+      host.setProviderPrompts(prompts)
+    }
     if (event.call.endedAt === null && event.pendingAction?.status === 'pending') {
       host.setPendingAction(event.pendingAction)
     } else {
@@ -77,6 +86,12 @@ export function handleBackendVoiceCallFrame(host: VoiceCallClientEventHost, raw:
     } else {
       host.clearPendingAction(event.action.id)
     }
+    return
+  }
+  if (event.type === 'provider_prompt') {
+    host.setProviderPrompts(
+      Array.isArray(event.prompts) ? event.prompts : event.prompt ? [event.prompt] : []
+    )
     return
   }
   if (event.type === 'cap_warning') {

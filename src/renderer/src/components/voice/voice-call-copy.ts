@@ -53,6 +53,22 @@ const ERROR_COPY: Record<string, { key: string; fallback: string }> = {
   voice_event_failed: {
     key: 'components.voice.errors.eventFailed',
     fallback: 'Orca could not record the last voice event.'
+  },
+  voice_prompt_not_pending: {
+    key: 'components.voice.providerPrompt.errors.notPending',
+    fallback: 'This prompt is no longer waiting for an answer.'
+  },
+  voice_prompt_stale: {
+    key: 'components.voice.providerPrompt.errors.stale',
+    fallback: 'This prompt changed. Review the latest request before answering.'
+  },
+  voice_prompt_failed: {
+    key: 'components.voice.providerPrompt.errors.failed',
+    fallback: 'Could not send your answer. Please try again.'
+  },
+  voice_call_not_active: {
+    key: 'components.voice.errors.callNotActive',
+    fallback: 'This voice call has already ended.'
   }
 }
 

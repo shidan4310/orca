@@ -8,6 +8,7 @@ import type {
   VoiceCallServerEvent,
   VoiceCallStartResult
 } from '../../../../shared/realtime-voice/voice-call-types'
+import type { VoiceProviderPromptResponse } from '../../../../shared/realtime-voice/voice-provider-prompt'
 import type { VoiceCallRpc, VoicePendingDecideResult } from './voice-call-types'
 
 const LOCAL_TARGET = { kind: 'local' } as const
@@ -61,7 +62,19 @@ export const voiceCallRpc: VoiceCallRpc = {
     actionId: string,
     decision: 'approved' | 'denied'
   ): Promise<VoicePendingDecideResult> =>
-    callRuntimeRpc(LOCAL_TARGET, 'voice.pending.decide', { actionId, decision })
+    callRuntimeRpc(LOCAL_TARGET, 'voice.pending.decide', { actionId, decision }),
+
+  respondProviderPrompt: (
+    callId: string,
+    input: {
+      itemId: string
+      expectedRevision: number
+    } & VoiceProviderPromptResponse
+  ): Promise<{ ok: true }> =>
+    callRuntimeRpc(LOCAL_TARGET, 'voice.providerPrompt.respond', {
+      callId,
+      ...input
+    })
 }
 
 export type { VoiceCallServerEvent }

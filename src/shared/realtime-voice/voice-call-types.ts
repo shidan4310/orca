@@ -4,6 +4,7 @@ import type {
   VoiceDelegationCancellation,
   VoiceDelegationRequest
 } from './voice-delegation-protocol'
+import type { VoiceProviderPrompt } from './voice-provider-prompt'
 
 export const MOSS_REALTIME_MODEL = 'moss-live-1.1'
 export const MOSS_REALTIME_API_BASE_URL = 'https://api.mosi.cn'
@@ -238,6 +239,8 @@ export type VoiceCallServerEvent =
       call: VoiceCallRecord
       transcript: VoiceTranscriptEvent[]
       pendingAction?: VoicePendingAction | null
+      providerPrompts?: VoiceProviderPrompt[]
+      providerPrompt?: VoiceProviderPrompt | null
     }
   | { type: 'call'; call: VoiceCallRecord }
   | { type: 'transcript'; event: VoiceTranscriptEvent }
@@ -253,6 +256,12 @@ export type VoiceCallServerEvent =
   | { type: 'end_requested'; callId: string; reason: VoiceCallEndReason }
   | { type: 'ended'; call: VoiceCallRecord }
   | { type: 'pending_action'; action: VoicePendingAction }
+  | {
+      type: 'provider_prompt'
+      callId: string
+      prompt: VoiceProviderPrompt | null
+      prompts: VoiceProviderPrompt[]
+    }
   | { type: 'delegation_append'; callId: string; event: VoiceDelegationAppendEvent }
   | { type: 'error'; callId: string; code: string; message?: string; retryable?: boolean }
 

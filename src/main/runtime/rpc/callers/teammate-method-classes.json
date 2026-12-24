@@ -1351,6 +1351,7 @@
     "voice.mossKey.set",
     "voice.mossKey.status",
     "voice.pending.decide",
+    "voice.providerPrompt.respond",
     "webhooks.call",
     "window.claim",
     "window.destinations",

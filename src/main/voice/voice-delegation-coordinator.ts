@@ -98,6 +98,10 @@ export class VoiceDelegationCoordinator {
     this.output.cancelled(callId, entry.request, cancellation.reason)
   }
 
+  activeDelegationId(callId: string): string | null {
+    return this.queue.active(callId)?.request.delegationId ?? null
+  }
+
   handleAck(_callId: string, ack: VoiceDelegationAck): void {
     if (this.ackedEventIds.size >= MAX_ACK_CACHE) {
       this.ackedEventIds.clear()

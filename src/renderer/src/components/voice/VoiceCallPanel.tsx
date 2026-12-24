@@ -10,6 +10,7 @@ import {
 } from './voice-call-copy'
 import { useVoiceCallClient, useVoiceCallState } from './voice-call-client-instance'
 import { VoicePendingActionCard } from './VoicePendingActionCard'
+import { VoiceProviderPromptCard } from './VoiceProviderPromptCard'
 
 export function VoiceCallPanel(): React.JSX.Element | null {
   const t = useTranslate()
@@ -31,6 +32,11 @@ export function VoiceCallPanel(): React.JSX.Element | null {
       ? state.pendingAction
       : null
   const pendingNowMs = state.startedAt !== null ? state.startedAt + state.elapsedMs : 0
+  const providerPrompts =
+    (state.status === 'active' || state.status === 'reconnecting') &&
+    state.providerPrompts.length > 0
+      ? state.providerPrompts
+      : []
   const statusLabel = (() => {
     switch (state.status) {
       case 'starting':
@@ -151,6 +157,17 @@ export function VoiceCallPanel(): React.JSX.Element | null {
 
         {state.status === 'ended' ? (
           <p className="text-xs text-muted-foreground">{voiceEndReasonLabel(t, state.endReason)}</p>
+        ) : null}
+
+        {providerPrompts.length > 0 ? (
+          <VoiceProviderPromptCard
+            prompts={providerPrompts}
+            inFlight={state.promptInFlight}
+            error={state.promptError}
+            onRespond={(prompt, response) => {
+              void client.respondToProviderPrompt(prompt, response)
+            }}
+          />
         ) : null}
 
         {pendingAction ? (
